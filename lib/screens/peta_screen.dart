@@ -66,7 +66,7 @@ class _PetaScreenState extends State<PetaScreen> {
           ]),
           const SizedBox(height: 10),
           Row(children: [
-            const IconBox(Icons.storefront, size: 64),
+            FotoBox(l.foto, size: 64),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

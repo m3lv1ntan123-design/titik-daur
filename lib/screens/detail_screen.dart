@@ -74,11 +74,7 @@ class DetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = lokasi;
     final foto = Stack(children: [
-      Container(
-        height: 220,
-        decoration: BoxDecoration(color: kMint, borderRadius: BorderRadius.circular(20)),
-        child: const Center(child: Icon(Icons.storefront, size: 80, color: kGreen)),
-      ),
+      FotoBox(l.foto, height: 220, radius: 20),
       Positioned(left: 12, bottom: 12, child: Pill('${l.km} km dari lokasimu', bg: Colors.white, fg: kInk, icon: Icons.place_outlined)),
       const Positioned(right: 12, bottom: 12, child: Pill('Terverifikasi', bg: kGreen, fg: Colors.white, icon: Icons.verified_outlined)),
     ]);

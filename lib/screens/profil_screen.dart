@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import '../aksi.dart';
 import '../responsive.dart';
-import '../screens/login_screen.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'login_screen.dart';
 
-/// Multi-child layout: Stack (badge di avatar), Row, Column, Expanded, Wrap.
+/// Multi-child layout: Stack, Row, Column, Expanded, Wrap, GridView.
 class ProfilScreen extends StatefulWidget {
   const ProfilScreen({super.key});
   @override
@@ -13,6 +14,8 @@ class ProfilScreen extends StatefulWidget {
 
 class _ProfilScreenState extends State<ProfilScreen> {
   bool _lihat = true;
+
+  void _info(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
 
   Widget _stat(IconData i, String v, String u, String t, Color c) => Expanded(
         child: Container(
@@ -29,44 +32,66 @@ class _ProfilScreenState extends State<ProfilScreen> {
         ),
       );
 
-  Widget _aksi(IconData i, String t, String s, {bool oranye = false}) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-          decoration: BoxDecoration(color: oranye ? kPeach : Colors.white12, borderRadius: BorderRadius.circular(14)),
-          child: Column(children: [
-            Icon(i, color: oranye ? kInk : Colors.white),
-            Text(t, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: oranye ? kInk : Colors.white), textAlign: TextAlign.center),
-            Text(s, style: TextStyle(fontSize: 10, color: oranye ? kMuted : Colors.white70)),
-          ]),
+  Widget _aksi(IconData i, String t, String s, VoidCallback f, {bool oranye = false}) => Expanded(
+        child: Material(
+          color: oranye ? kPeach : Colors.white12,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: f,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+              child: Column(children: [
+                Icon(i, color: oranye ? kInk : Colors.white),
+                Text(t, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: oranye ? kInk : Colors.white), textAlign: TextAlign.center),
+                Text(s, style: TextStyle(fontSize: 10, color: oranye ? kMuted : Colors.white70)),
+              ]),
+            ),
+          ),
         ),
       );
 
-  Widget _riwayat(IconData i, String t, String s, String nilai, String st, {bool minus = false}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(children: [
-          IconBox(i, size: 44, color: minus ? kBlue : kMint),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t, style: const TextStyle(fontWeight: FontWeight.bold)),
-            Text(s, style: const TextStyle(color: kMuted, fontSize: 12)),
-          ])),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(nilai, style: TextStyle(fontWeight: FontWeight.w800, color: minus ? Colors.red : kGreen)),
-            Text(st, style: const TextStyle(color: kMuted, fontSize: 11)),
+  Widget _baris((String, String, int) e) {
+    final minus = e.$3 < 0;
+    final ikon = e.$1.startsWith('Tarik')
+        ? Icons.logout
+        : e.$1.startsWith('Donasi')
+            ? Icons.volunteer_activism_outlined
+            : e.$1.contains('Truk')
+                ? Icons.local_shipping_outlined
+                : Icons.storefront;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(children: [
+        IconBox(ikon, size: 44, color: minus ? kBlue : kMint),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(e.$1, style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(e.$2, style: const TextStyle(color: kMuted, fontSize: 12)),
           ]),
+        ),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('${minus ? '-' : '+'}${rp(e.$3)}', style: TextStyle(fontWeight: FontWeight.w800, color: minus ? Colors.red : kGreen)),
+          Text(minus ? 'Selesai' : 'Berhasil', style: const TextStyle(color: kMuted, fontSize: 11)),
         ]),
-      );
+      ]),
+    );
+  }
 
-  Widget _menu(IconData i, String t, String s, {Pill? badge, bool merah = false, VoidCallback? onTap}) => ListTile(
+  Widget _menu(IconData i, String t, String s, VoidCallback onTap, {Pill? badge, bool merah = false}) => ListTile(
         onTap: onTap,
         contentPadding: EdgeInsets.zero,
         leading: IconBox(i, size: 44, color: merah ? const Color(0xFFFFE0E0) : kField),
-        title: Row(children: [Flexible(child: Text(t, style: TextStyle(fontWeight: FontWeight.bold, color: merah ? Colors.red : kInk))), if (badge != null) ...[const SizedBox(width: 6), badge]]),
+        title: Row(children: [
+          Flexible(child: Text(t, style: TextStyle(fontWeight: FontWeight.bold, color: merah ? Colors.red : kInk))),
+          if (badge != null) ...[const SizedBox(width: 6), badge],
+        ]),
         subtitle: Text(s, style: const TextStyle(fontSize: 12)),
         trailing: Icon(Icons.chevron_right, color: merah ? Colors.red : kMuted),
       );
 
-    Widget _voucher() {
+  Widget _voucher() {
     const data = [
       ('Pulsa 10rb', '500 Poin', Icons.phone_android),
       ('Token Listrik', '1.500 Poin', Icons.bolt),
@@ -84,38 +109,45 @@ class _ProfilScreenState extends State<ProfilScreen> {
         childAspectRatio: 1.6,
         children: [
           for (final v in data)
-            Panel(
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(v.$3, color: kGreen),
-                const SizedBox(height: 4),
-                Text(v.$1, style: const TextStyle(fontWeight: FontWeight.bold)),
-                Text(v.$2, style: const TextStyle(color: kMuted, fontSize: 12)),
-              ]),
+            InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => _info('${v.$1} ditukar dengan ${v.$2} (simulasi)'),
+              child: Panel(
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(v.$3, color: kGreen),
+                  const SizedBox(height: 4),
+                  Text(v.$1, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text(v.$2, style: const TextStyle(color: kMuted, fontSize: 12)),
+                ]),
+              ),
             ),
         ],
       ),
     ]);
   }
+
   @override
   Widget build(BuildContext context) {
     final header = Panel(
       child: Column(children: [
         Row(children: [
-          Stack(children: const [
-            CircleAvatar(radius: 38, backgroundColor: kMint, child: Icon(Icons.person, size: 44, color: kGreen)),
-            Positioned(right: 0, bottom: 0, child: CircleAvatar(radius: 11, backgroundColor: kGreen, child: Icon(Icons.verified, size: 14, color: Colors.white))),
+          Stack(children: [
+            AvatarFoto(radius: 38),
+            const Positioned(right: 0, bottom: 0, child: CircleAvatar(radius: 11, backgroundColor: kGreen, child: Icon(Icons.verified, size: 14, color: Colors.white))),
           ]),
           const SizedBox(width: 16),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Budi Santoso', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-            const Row(children: [Icon(Icons.place_outlined, size: 16, color: kMuted), Text(' Tebet, Jakarta Selatan', style: TextStyle(color: kMuted))]),
-            const SizedBox(height: 6),
-            const Wrap(spacing: 6, runSpacing: 4, children: [Pill('Pahlawan Hijau Lvl 3', icon: Icons.emoji_events_outlined), Pill('Ksatria Plastik', bg: kBlue, fg: kInk)]),
-          ])),
-          const Icon(Icons.edit_outlined, color: kGreen),
+          const Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Budi Santoso', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+              Row(children: [Icon(Icons.place_outlined, size: 16, color: kMuted), Text(' Tebet, Jakarta Selatan', style: TextStyle(color: kMuted))]),
+              SizedBox(height: 6),
+              Wrap(spacing: 6, runSpacing: 4, children: [Pill('Pahlawan Hijau Lvl 3', icon: Icons.emoji_events_outlined), Pill('Ksatria Plastik', bg: kBlue, fg: kInk)]),
+            ]),
+          ),
+          IconButton(onPressed: () => pengaturanAkun(context), icon: const Icon(Icons.edit_outlined, color: kGreen)),
         ]),
         const SizedBox(height: 16),
-        Row(children: const [
+        const Row(children: [
           Expanded(child: Text('Progress ke Level 4 (Penyelamat Bumi)', style: TextStyle(fontSize: 12, color: kMuted))),
           Text('142.5 / 200 kg', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
         ]),
@@ -135,11 +167,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
       ]),
     ]);
 
-    final dompet = Container(
+    final dompetKartu = Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(color: kGreen, borderRadius: BorderRadius.circular(24)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: const [
+        const Row(children: [
           Icon(Icons.account_balance_wallet_outlined, color: Colors.white70, size: 18),
           Text('  DOMPET HIJAU', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold, fontSize: 12)),
           Spacer(),
@@ -147,41 +179,50 @@ class _ProfilScreenState extends State<ProfilScreen> {
         ]),
         const SizedBox(height: 8),
         Row(children: [
-          Text(_lihat ? 'Rp 385.000' : 'Rp •••••••', style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800)),
+          ValueListenableBuilder<int>(
+            valueListenable: dompet,
+            builder: (_, v, __) => Text(_lihat ? rp(v) : 'Rp •••••••', style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800)),
+          ),
           IconButton(onPressed: () => setState(() => _lihat = !_lihat), icon: Icon(_lihat ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: Colors.white70)),
         ]),
         const Text('Saldo dapat dicairkan instan atau didonasikan', style: TextStyle(color: Colors.white70, fontSize: 12)),
         const SizedBox(height: 14),
         Row(children: [
-          _aksi(Icons.payments_outlined, 'Tarik e-Wallet', 'GoPay / OVO'),
+          _aksi(Icons.payments_outlined, 'Tarik e-Wallet', 'GoPay / OVO', () => tarikSaldo(context, sumber: dompet, tujuan: 'GoPay')),
           const SizedBox(width: 8),
-          _aksi(Icons.account_balance_outlined, 'Transfer Bank', 'BCA, Mandiri, BRI'),
+          _aksi(Icons.account_balance_outlined, 'Transfer Bank', 'BCA, Mandiri, BRI', () => tarikSaldo(context, sumber: dompet, tujuan: 'Transfer Bank')),
           const SizedBox(width: 8),
-          _aksi(Icons.volunteer_activism_outlined, 'Donasikan', 'Bibit Pohon', oranye: true),
+          _aksi(Icons.volunteer_activism_outlined, 'Donasikan', 'Bibit Pohon', () => donasi(context, dompet), oranye: true),
         ]),
       ]),
     );
 
-    final riwayat = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const SectionHead('Riwayat Transaksi', action: 'Lihat Semua'),
-      Panel(child: Column(children: [
-        _riwayat(Icons.storefront, 'Bank Sampah Maju Jaya', 'Setor 14 kg Plastik & Kertas • Kemarin', '+Rp 45.000', 'Berhasil'),
-        const Divider(),
-        _riwayat(Icons.local_shipping_outlined, 'Penjemputan Truk Titik Daur', 'Setor 20 kg Kardus • 3 hari lalu', '+Rp 50.000', 'Berhasil'),
-        const Divider(),
-        _riwayat(Icons.logout, 'Tarik Saldo ke GoPay', '0812-3456-7890 • 1 minggu lalu', '-Rp 100.000', 'Selesai', minus: true),
-      ])),
+    final riwayatBox = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SectionHead('Riwayat Transaksi', action: 'Lihat Semua', onAction: () => tampilRiwayat(context)),
+      Panel(
+        child: ValueListenableBuilder<List<(String, String, int)>>(
+          valueListenable: riwayat,
+          builder: (_, list, __) => Column(children: [
+            for (var i = 0; i < list.length && i < 3; i++) ...[
+              if (i > 0) const Divider(),
+              _baris(list[i]),
+            ],
+          ]),
+        ),
+      ),
     ]);
 
     final akun = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SectionHead('Preferensi & Akun'),
-      Panel(child: Column(children: [
-        _menu(Icons.bookmark_border, 'Lokasi Tersimpan (Favorite)', '3 Bank Sampah langganan'),
-        _menu(Icons.workspace_premium_outlined, 'Sertifikat Kontribusi Lingkungan', 'Unduh sertifikat PDF resmi DLH', badge: const Pill('Baru', bg: kPeach, fg: Color(0xFF7A4100))),
-        _menu(Icons.school_outlined, 'Pusat Bantuan & Edukasi Daur Ulang', 'Katalog harga pilah & tips kompos'),
-        _menu(Icons.tune, 'Pengaturan Akun', 'Keamanan PIN, notifikasi WhatsApp'),
-        _menu(Icons.logout, 'Keluar', 'Keluar dari perangkat ini', merah: true, onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()))),
-      ])),
+      Panel(
+        child: Column(children: [
+          _menu(Icons.bookmark_border, 'Lokasi Tersimpan (Favorite)', '3 Bank Sampah langganan', () => lokasiTersimpan(context)),
+          _menu(Icons.workspace_premium_outlined, 'Sertifikat Kontribusi Lingkungan', 'Unduh sertifikat PDF resmi DLH', () => sertifikat(context), badge: const Pill('Baru', bg: kPeach, fg: Color(0xFF7A4100))),
+          _menu(Icons.school_outlined, 'Pusat Bantuan & Edukasi Daur Ulang', 'Katalog harga pilah & tips kompos', () => pusatBantuan(context)),
+          _menu(Icons.tune, 'Pengaturan Akun', 'Keamanan PIN, notifikasi WhatsApp', () => pengaturanAkun(context)),
+          _menu(Icons.logout, 'Keluar', 'Keluar dari perangkat ini', () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen())), merah: true),
+        ]),
+      ),
     ]);
 
     final komunitas = Panel(
@@ -189,18 +230,24 @@ class _ProfilScreenState extends State<ProfilScreen> {
       child: Row(children: [
         const CircleAvatar(backgroundColor: kGreen, child: Icon(Icons.groups_outlined, color: Colors.white)),
         const SizedBox(width: 12),
-        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Komunitas Daur Tebet Timur', style: TextStyle(fontWeight: FontWeight.bold)),
-          Text('420 warga telah menyetor minggu ini', style: TextStyle(fontSize: 12)),
-        ])),
-        FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: () {}, child: const Text('Gabung')),
+        const Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Komunitas Daur Tebet Timur', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text('420 warga telah menyetor minggu ini', style: TextStyle(fontSize: 12)),
+          ]),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+          onPressed: () => _info('Kamu bergabung dengan Komunitas Daur Tebet Timur'),
+          child: const Text('Gabung'),
+        ),
       ]),
     );
 
     return AdaptivePage(
       builder: (wide) => Cols(
         wide: wide,
-        left: Column(children: [header, gap, dampak, gap, dompet, gap, riwayat]),
+        left: Column(children: [header, gap, dampak, gap, dompetKartu, gap, riwayatBox]),
         right: Column(children: [_voucher(), gap, akun, gap, komunitas]),
       ),
     );

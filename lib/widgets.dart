@@ -66,6 +66,53 @@ class IconBox extends StatelessWidget {
       );
 }
 
+
+/// Foto dari assets. Kalau file belum ada, tampil ikon.
+class FotoBox extends StatelessWidget {
+  final String path;
+  final double? size, height;
+  final double radius;
+  const FotoBox(this.path, {super.key, this.size, this.height, this.radius = 14});
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: SizedBox(
+          width: size ?? double.infinity,
+          height: size ?? height,
+          child: Image.asset(
+            path,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Container(
+              color: kMint,
+              child: Icon(Icons.storefront, color: kGreen, size: (size ?? 80) * .5),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Foto profil bulat dari assets/images/profil.png.
+class AvatarFoto extends StatelessWidget {
+  final double radius;
+  const AvatarFoto({super.key, this.radius = 16});
+
+  @override
+  Widget build(BuildContext context) => ClipOval(
+        child: Image.asset(
+          'assets/images/profil.png',
+          width: radius * 2,
+          height: radius * 2,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => CircleAvatar(
+            radius: radius,
+            backgroundColor: kMint,
+            child: Icon(Icons.person, size: radius, color: kGreen),
+          ),
+        ),
+      );
+}
+
 class SectionHead extends StatelessWidget {
   final String title;
   final String? action;
@@ -179,7 +226,7 @@ class LokasiTile extends StatelessWidget {
           child: Panel(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const IconBox(Icons.storefront, size: 72),
+                FotoBox(l.foto, size: 72),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

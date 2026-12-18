@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'aksi.dart';
 import 'responsive.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -32,7 +33,7 @@ class Shell extends StatelessWidget {
 
   void _lapor(BuildContext c) => Navigator.push(c, MaterialPageRoute(builder: (_) => const LaporScreen()));
 
-  PreferredSizeWidget _bar(int i) => AppBar(
+  PreferredSizeWidget _bar(BuildContext context, int i) => AppBar(
         titleSpacing: 16,
         title: Row(children: [
           const CircleAvatar(radius: 16, backgroundColor: kMint, child: Icon(Icons.eco, size: 18, color: kGreen)),
@@ -43,8 +44,15 @@ class Shell extends StatelessWidget {
           ]),
         ]),
         actions: [
-          IconButton(onPressed: () {}, icon: const Icon(Icons.notifications_none)),
-          const Padding(padding: EdgeInsets.only(right: 16), child: CircleAvatar(radius: 16, child: Icon(Icons.person, size: 18))),
+          IconButton(onPressed: () => tampilNotifikasi(context), icon: const Icon(Icons.notifications_none)),
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => navIndex.value = 3,
+              child: AvatarFoto(radius: 16),
+            ),
+          ),
         ],
       );
 
@@ -56,7 +64,7 @@ class Shell extends StatelessWidget {
         final body = IndexedStack(index: i, children: _pages);
         if (c.maxWidth >= kWide) {
           return Scaffold(
-            appBar: _bar(i),
+            appBar: _bar(context, i),
             body: Row(children: [
               NavigationRail(
                 extended: c.maxWidth >= 1100,
@@ -73,7 +81,7 @@ class Shell extends StatelessWidget {
           );
         }
         return Scaffold(
-          appBar: _bar(i),
+          appBar: _bar(context, i),
           body: body,
           floatingActionButton: FloatingActionButton(backgroundColor: kGreen, foregroundColor: Colors.white, shape: const CircleBorder(), onPressed: () => _lapor(context), child: const Icon(Icons.add, size: 30)),
           floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,

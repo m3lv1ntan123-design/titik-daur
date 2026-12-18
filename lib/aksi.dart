@@ -1,0 +1,417 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'data.dart';
+import 'screens/detail_screen.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+/// Data bersama (state sederhana tanpa database).
+final saldo = ValueNotifier<int>(148500); // Saldo Tabungan (Beranda)
+final dompet = ValueNotifier<int>(385000); // Dompet Hijau (Profil)
+final riwayat = ValueNotifier<List<(String, String, int)>>([
+  ('Bank Sampah Maju Jaya', 'Setor 14 kg Plastik & Kertas', 45000),
+  ('Penjemputan Truk Titik Daur', 'Setor 20 kg Kardus', 50000),
+  ('Tarik Saldo ke GoPay', '0812-3456-7890', -100000),
+]);
+
+const _tarif = {'Plastik': 3500, 'Kertas': 2000, 'Kardus': 2500, 'Logam': 6000};
+const _judul = TextStyle(fontSize: 20, fontWeight: FontWeight.bold);
+const _bold = TextStyle(fontWeight: FontWeight.bold);
+
+String rp(int v) => 'Rp ${v.abs().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.')}';
+
+void _sheet(BuildContext context, WidgetBuilder builder) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    constraints: const BoxConstraints(maxWidth: 560),
+    builder: builder,
+  );
+}
+
+/// Buka rute ke lokasi di Google Maps.
+Future<void> bukaRute(BuildContext context, Lokasi l) async {
+  final uri = Uri.https('www.google.com', '/maps/dir/', {'api': '1', 'destination': '${l.nama}, ${l.alamat}'});
+  final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  if (!ok && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tidak bisa membuka Google Maps')));
+  }
+}
+
+void setorSampah(BuildContext context, Lokasi l) => _sheet(context, (_) => _SetorSheet(l));
+
+void tarikSaldo(BuildContext context, {ValueNotifier<int>? sumber, String tujuan = 'GoPay'}) =>
+    _sheet(context, (_) => _TarikSheet(sumber ?? saldo, tujuan));
+
+void donasi(BuildContext context, ValueNotifier<int> sumber) => _sheet(context, (_) => _DonasiSheet(sumber));
+
+void tampilRiwayat(BuildContext context) => _sheet(context, (_) => const _RiwayatSheet());
+
+void tampilNotifikasi(BuildContext context) => _sheet(context, (_) => const _NotifSheet());
+
+void pengaturanAkun(BuildContext context) => _sheet(context, (_) => const _PengaturanSheet());
+
+void lokasiTersimpan(BuildContext context) {
+  final nav = Navigator.of(context);
+  _sheet(
+    context,
+    (ctx) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Lokasi Tersimpan', style: _judul),
+        const SizedBox(height: 8),
+        for (final l in kLokasi.take(3))
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: FotoBox(l.foto, size: 48),
+            title: Text(l.nama, style: _bold),
+            subtitle: Text('${l.km} km • Buka ${l.jam}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.pop(ctx);
+              nav.push(MaterialPageRoute(builder: (_) => DetailScreen(lokasi: l)));
+            },
+          ),
+      ]),
+    ),
+  );
+}
+
+void sertifikat(BuildContext context) {
+  final m = ScaffoldMessenger.of(context);
+  _sheet(
+    context,
+    (ctx) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(color: kMint, borderRadius: BorderRadius.circular(20), border: Border.all(color: kGreen, width: 2)),
+          child: const Column(children: [
+            Icon(Icons.workspace_premium, size: 56, color: kGreen),
+            SizedBox(height: 8),
+            Text('Sertifikat Kontribusi Lingkungan', textAlign: TextAlign.center, style: _judul),
+            SizedBox(height: 8),
+            Text('Diberikan kepada'),
+            Text('Budi Santoso', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: kGreen)),
+            SizedBox(height: 8),
+            Text('atas kontribusi mendaur ulang 142.5 kg sampah', textAlign: TextAlign.center),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: () {
+            Navigator.pop(ctx);
+            m.showSnackBar(const SnackBar(content: Text('Sertifikat PDF diunduh (simulasi)')));
+          },
+          icon: const Icon(Icons.download),
+          label: const Text('Unduh PDF'),
+        ),
+      ]),
+    ),
+  );
+}
+
+void pusatBantuan(BuildContext context) => _sheet(
+      context,
+      (ctx) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .75),
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 0, 20, 20), children: [
+          const Text('Pusat Bantuan & Edukasi', style: _judul),
+          const SizedBox(height: 12),
+          const Text('Katalog harga pilah', style: _bold),
+          for (final e in _tarif.entries)
+            ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(e.key), trailing: Text('${rp(e.value)} / kg', style: _bold)),
+          const Divider(),
+          const ExpansionTile(
+            title: Text('Cara membuat kompos'),
+            childrenPadding: EdgeInsets.all(12),
+            children: [Text('Kumpulkan sisa sayur dan daun, potong kecil, campur dengan tanah, simpan di wadah berlubang, aduk tiap beberapa hari. Kompos siap dalam 4 sampai 8 minggu.')],
+          ),
+          const ExpansionTile(
+            title: Text('Cara memilah sampah'),
+            childrenPadding: EdgeInsets.all(12),
+            children: [Text('Pisahkan sampah organik, plastik, kertas, logam, kaca, dan elektronik. Bilas wadah bekas dan keringkan sebelum disetor.')],
+          ),
+          const ExpansionTile(
+            title: Text('Bagaimana cara menarik saldo?'),
+            childrenPadding: EdgeInsets.all(12),
+            children: [Text('Buka Beranda atau Profil, tekan Tarik Saldo, pilih tujuan (GoPay, OVO, atau Transfer Bank), isi nominal minimal Rp 10.000, lalu konfirmasi.')],
+          ),
+        ]),
+      ),
+    );
+
+class _SetorSheet extends StatefulWidget {
+  final Lokasi l;
+  const _SetorSheet(this.l);
+  @override
+  State<_SetorSheet> createState() => _SetorSheetState();
+}
+
+class _SetorSheetState extends State<_SetorSheet> {
+  String _jenis = 'Plastik';
+  int _kg = 5;
+  int get _total => _tarif[_jenis]! * _kg;
+
+  void _konfirmasi() {
+    saldo.value += _total;
+    riwayat.value = [(widget.l.nama, 'Setor $_kg kg $_jenis', _total), ...riwayat.value];
+    final m = ScaffoldMessenger.of(context);
+    Navigator.pop(context);
+    m.showSnackBar(SnackBar(content: Text('Setoran dicatat! Saldo bertambah ${rp(_total)}')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Setor Sampah', style: _judul),
+        Text(widget.l.nama, style: const TextStyle(color: kMuted)),
+        const SizedBox(height: 16),
+        const Text('Jenis sampah', style: _bold),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final j in _tarif.keys)
+            ChoiceChip(
+              label: Text('$j • ${rp(_tarif[j]!)}/kg'),
+              selected: _jenis == j,
+              selectedColor: kMint,
+              onSelected: (_) => setState(() => _jenis = j),
+            ),
+        ]),
+        const SizedBox(height: 16),
+        Row(children: [
+          const Expanded(child: Text('Perkiraan berat', style: _bold)),
+          IconButton.filledTonal(onPressed: () => setState(() { if (_kg > 1) _kg--; }), icon: const Icon(Icons.remove)),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('$_kg kg', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+          IconButton.filled(style: IconButton.styleFrom(backgroundColor: kGreen), onPressed: () => setState(() => _kg++), icon: const Icon(Icons.add)),
+        ]),
+        const SizedBox(height: 12),
+        Panel(
+          color: kMint,
+          child: Row(children: [
+            const Expanded(child: Text('Estimasi diterima')),
+            Text(rp(_total), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: kGreen)),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        FilledButton(onPressed: _konfirmasi, child: const Text('Konfirmasi Setor')),
+      ]),
+    );
+  }
+}
+
+class _TarikSheet extends StatefulWidget {
+  final ValueNotifier<int> sumber;
+  final String tujuan;
+  const _TarikSheet(this.sumber, this.tujuan);
+  @override
+  State<_TarikSheet> createState() => _TarikSheetState();
+}
+
+class _TarikSheetState extends State<_TarikSheet> {
+  final _c = TextEditingController(text: '50000');
+  late String _tujuan = widget.tujuan;
+  String? _error;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _tarik() {
+    final n = int.tryParse(_c.text.replaceAll('.', '').trim());
+    if (n == null || n < 10000) {
+      setState(() => _error = 'Minimal penarikan Rp 10.000');
+      return;
+    }
+    if (n > widget.sumber.value) {
+      setState(() => _error = 'Saldo tidak cukup');
+      return;
+    }
+    widget.sumber.value -= n;
+    riwayat.value = [('Tarik Saldo ke $_tujuan', 'Diproses', -n), ...riwayat.value];
+    final m = ScaffoldMessenger.of(context);
+    Navigator.pop(context);
+    m.showSnackBar(SnackBar(content: Text('Penarikan ${rp(n)} ke $_tujuan diproses')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Tarik Saldo', style: _judul),
+        Text('Saldo tersedia ${rp(widget.sumber.value)}', style: const TextStyle(color: kMuted)),
+        const SizedBox(height: 16),
+        const Text('Tujuan', style: _bold),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          for (final t in ['GoPay', 'OVO', 'Transfer Bank'])
+            ChoiceChip(label: Text(t), selected: _tujuan == t, selectedColor: kMint, onSelected: (_) => setState(() => _tujuan = t)),
+        ]),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _c,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: 'Nominal', prefixText: 'Rp ', errorText: _error),
+        ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          for (final n in [20000, 50000, 100000])
+            ActionChip(label: Text(rp(n)), onPressed: () => setState(() { _c.text = '$n'; _error = null; })),
+        ]),
+        const SizedBox(height: 16),
+        FilledButton(onPressed: _tarik, child: const Text('Tarik Saldo')),
+      ]),
+    );
+  }
+}
+
+class _DonasiSheet extends StatefulWidget {
+  final ValueNotifier<int> sumber;
+  const _DonasiSheet(this.sumber);
+  @override
+  State<_DonasiSheet> createState() => _DonasiSheetState();
+}
+
+class _DonasiSheetState extends State<_DonasiSheet> {
+  static const _opsi = [('Bibit Pohon', 10000), ('Bibit Mangrove', 20000), ('Bersih Sungai', 50000)];
+  int _i = 0;
+  String? _error;
+
+  void _kirim() {
+    final o = _opsi[_i];
+    if (widget.sumber.value < o.$2) {
+      setState(() => _error = 'Saldo tidak cukup');
+      return;
+    }
+    widget.sumber.value -= o.$2;
+    riwayat.value = [('Donasi ${o.$1}', 'Terima kasih sudah peduli', -o.$2), ...riwayat.value];
+    final m = ScaffoldMessenger.of(context);
+    Navigator.pop(context);
+    m.showSnackBar(SnackBar(content: Text('Donasi ${rp(o.$2)} untuk ${o.$1} terkirim')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Donasikan Saldo', style: _judul),
+        Text('Saldo tersedia ${rp(widget.sumber.value)}', style: const TextStyle(color: kMuted)),
+        const SizedBox(height: 16),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (var k = 0; k < _opsi.length; k++)
+            ChoiceChip(
+              label: Text('${_opsi[k].$1} • ${rp(_opsi[k].$2)}'),
+              selected: _i == k,
+              selectedColor: kMint,
+              onSelected: (_) => setState(() { _i = k; _error = null; }),
+            ),
+        ]),
+        if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: Colors.red))),
+        const SizedBox(height: 16),
+        FilledButton(onPressed: _kirim, child: const Text('Donasikan')),
+      ]),
+    );
+  }
+}
+
+class _RiwayatSheet extends StatelessWidget {
+  const _RiwayatSheet();
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<List<(String, String, int)>>(
+        valueListenable: riwayat,
+        builder: (_, list, __) => ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .7),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text('Riwayat Transaksi', style: _judul)),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: list.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (_, i) {
+                  final e = list[i];
+                  final masuk = e.$3 >= 0;
+                  return ListTile(
+                    leading: CircleAvatar(backgroundColor: masuk ? kMint : kBlue, child: Icon(masuk ? Icons.south_west : Icons.north_east, color: kGreen)),
+                    title: Text(e.$1, style: _bold),
+                    subtitle: Text(e.$2),
+                    trailing: Text('${masuk ? '+' : '-'}${rp(e.$3)}', style: TextStyle(fontWeight: FontWeight.w800, color: masuk ? kGreen : Colors.red)),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 16),
+          ]),
+        ),
+      );
+}
+
+class _NotifSheet extends StatelessWidget {
+  const _NotifSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    const data = [
+      (Icons.check_circle_outline, 'Setoran berhasil', 'Setor 14 kg Plastik & Kertas di Bank Sampah Maju Jaya', 'Kemarin'),
+      (Icons.monetization_on_outlined, 'Poin Bumi bertambah', 'Kamu mendapat +120 Poin Bumi dari penjemputan truk', '3 hari lalu'),
+      (Icons.lightbulb_outline, 'Tips baru', 'Lipat kardus sebelum disetor agar lebih mudah ditimbang', '1 minggu lalu'),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Notifikasi', style: _judul),
+        const SizedBox(height: 8),
+        for (final n in data)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: CircleAvatar(backgroundColor: kMint, child: Icon(n.$1, color: kGreen)),
+            title: Text(n.$2, style: _bold),
+            subtitle: Text(n.$3),
+            trailing: Text(n.$4, style: const TextStyle(color: kMuted, fontSize: 11)),
+          ),
+      ]),
+    );
+  }
+}
+
+class _PengaturanSheet extends StatefulWidget {
+  const _PengaturanSheet();
+  @override
+  State<_PengaturanSheet> createState() => _PengaturanSheetState();
+}
+
+class _PengaturanSheetState extends State<_PengaturanSheet> {
+  bool _wa = true, _pin = false, _email = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Pengaturan Akun', style: _judul),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Notifikasi WhatsApp'), subtitle: const Text('Info setoran dan penjemputan'), value: _wa, onChanged: (v) => setState(() => _wa = v)),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Notifikasi Email'), value: _email, onChanged: (v) => setState(() => _email = v)),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Keamanan PIN'), subtitle: const Text('Minta PIN saat tarik saldo'), value: _pin, onChanged: (v) => setState(() => _pin = v)),
+        const SizedBox(height: 8),
+        FilledButton(
+          onPressed: () {
+            final m = ScaffoldMessenger.of(context);
+            Navigator.pop(context);
+            m.showSnackBar(const SnackBar(content: Text('Pengaturan disimpan')));
+          },
+          child: const Text('Simpan'),
+        ),
+      ]),
+    );
+  }
+}
