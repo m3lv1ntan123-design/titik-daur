@@ -5,14 +5,20 @@ import 'screens/detail_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Data bersama (state sederhana tanpa database).
+/// Data bersama (state sederhana tanpa database, hilang saat aplikasi di-restart).
 final saldo = ValueNotifier<int>(148500); // Saldo Tabungan (Beranda)
 final dompet = ValueNotifier<int>(385000); // Dompet Hijau (Profil)
+final namaPengguna = ValueNotifier<String>('Budi Santoso');
+final lokasiPengguna = ValueNotifier<String>('Tebet, Jakarta Selatan');
 final riwayat = ValueNotifier<List<(String, String, int)>>([
   ('Bank Sampah Maju Jaya', 'Setor 14 kg Plastik & Kertas', 45000),
   ('Penjemputan Truk Titik Daur', 'Setor 20 kg Kardus', 50000),
   ('Tarik Saldo ke GoPay', '0812-3456-7890', -100000),
 ]);
+
+String? _pin; // null = PIN nonaktif
+bool _notifWa = true, _notifEmail = true;
+bool get pinAktif => _pin != null;
 
 const _tarif = {'Plastik': 3500, 'Kertas': 2000, 'Kardus': 2500, 'Logam': 6000};
 const _judul = TextStyle(fontSize: 20, fontWeight: FontWeight.bold);
@@ -28,6 +34,95 @@ void _sheet(BuildContext context, WidgetBuilder builder) {
     constraints: const BoxConstraints(maxWidth: 560),
     builder: builder,
   );
+}
+
+/// Minta PIN. Kembali true kalau PIN nonaktif atau PIN yang dimasukkan benar.
+Future<bool> mintaPin(BuildContext context, {String judul = 'Masukkan PIN'}) async {
+  if (_pin == null) return true;
+  final c = TextEditingController();
+  String? err;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (_) => StatefulBuilder(
+      builder: (ctx, setS) => AlertDialog(
+        title: Text(judul),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          obscureText: true,
+          keyboardType: TextInputType.number,
+          maxLength: 4,
+          decoration: InputDecoration(hintText: '4 digit PIN', errorText: err, counterText: ''),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(88, 44)),
+            onPressed: () {
+              if (c.text == _pin) {
+                Navigator.pop(ctx, true);
+              } else {
+                setS(() => err = 'PIN salah');
+              }
+            },
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    ),
+  );
+  return ok ?? false;
+}
+
+/// Buat PIN baru (4 digit, diketik dua kali).
+Future<bool> buatPin(BuildContext context) async {
+  final a = TextEditingController();
+  final b = TextEditingController();
+  String? err;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (_) => StatefulBuilder(
+      builder: (ctx, setS) => AlertDialog(
+        title: const Text('Buat PIN'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            controller: a,
+            autofocus: true,
+            obscureText: true,
+            keyboardType: TextInputType.number,
+            maxLength: 4,
+            decoration: const InputDecoration(labelText: 'PIN baru (4 digit angka)', counterText: ''),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: b,
+            obscureText: true,
+            keyboardType: TextInputType.number,
+            maxLength: 4,
+            decoration: InputDecoration(labelText: 'Ulangi PIN', errorText: err, counterText: ''),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(110, 44)),
+            onPressed: () {
+              if (!RegExp(r'^\d{4}$').hasMatch(a.text)) {
+                setS(() => err = 'PIN harus 4 digit angka');
+              } else if (a.text != b.text) {
+                setS(() => err = 'PIN tidak sama');
+              } else {
+                _pin = a.text;
+                Navigator.pop(ctx, true);
+              }
+            },
+            child: const Text('Simpan PIN'),
+          ),
+        ],
+      ),
+    ),
+  );
+  return ok ?? false;
 }
 
 /// Buka rute ke lokasi di Google Maps.
@@ -51,6 +146,8 @@ void tampilRiwayat(BuildContext context) => _sheet(context, (_) => const _Riwaya
 void tampilNotifikasi(BuildContext context) => _sheet(context, (_) => const _NotifSheet());
 
 void pengaturanAkun(BuildContext context) => _sheet(context, (_) => const _PengaturanSheet());
+
+void editProfil(BuildContext context) => _sheet(context, (_) => const _EditProfilSheet());
 
 void lokasiTersimpan(BuildContext context) {
   final nav = Navigator.of(context);
@@ -89,15 +186,15 @@ void sertifikat(BuildContext context) {
           width: double.infinity,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(color: kMint, borderRadius: BorderRadius.circular(20), border: Border.all(color: kGreen, width: 2)),
-          child: const Column(children: [
-            Icon(Icons.workspace_premium, size: 56, color: kGreen),
-            SizedBox(height: 8),
-            Text('Sertifikat Kontribusi Lingkungan', textAlign: TextAlign.center, style: _judul),
-            SizedBox(height: 8),
-            Text('Diberikan kepada'),
-            Text('Budi Santoso', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: kGreen)),
-            SizedBox(height: 8),
-            Text('atas kontribusi mendaur ulang 142.5 kg sampah', textAlign: TextAlign.center),
+          child: Column(children: [
+            const Icon(Icons.workspace_premium, size: 56, color: kGreen),
+            const SizedBox(height: 8),
+            const Text('Sertifikat Kontribusi Lingkungan', textAlign: TextAlign.center, style: _judul),
+            const SizedBox(height: 8),
+            const Text('Diberikan kepada'),
+            Text(namaPengguna.value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: kGreen)),
+            const SizedBox(height: 8),
+            const Text('atas kontribusi mendaur ulang 142.5 kg sampah', textAlign: TextAlign.center),
           ]),
         ),
         const SizedBox(height: 16),
@@ -224,7 +321,7 @@ class _TarikSheetState extends State<_TarikSheet> {
     super.dispose();
   }
 
-  void _tarik() {
+  Future<void> _tarik() async {
     final n = int.tryParse(_c.text.replaceAll('.', '').trim());
     if (n == null || n < 10000) {
       setState(() => _error = 'Minimal penarikan Rp 10.000');
@@ -234,6 +331,8 @@ class _TarikSheetState extends State<_TarikSheet> {
       setState(() => _error = 'Saldo tidak cukup');
       return;
     }
+    if (!await mintaPin(context, judul: 'Masukkan PIN untuk tarik saldo')) return;
+    if (!mounted) return;
     widget.sumber.value -= n;
     riwayat.value = [('Tarik Saldo ke $_tujuan', 'Diproses', -n), ...riwayat.value];
     final m = ScaffoldMessenger.of(context);
@@ -285,12 +384,14 @@ class _DonasiSheetState extends State<_DonasiSheet> {
   int _i = 0;
   String? _error;
 
-  void _kirim() {
+  Future<void> _kirim() async {
     final o = _opsi[_i];
     if (widget.sumber.value < o.$2) {
       setState(() => _error = 'Saldo tidak cukup');
       return;
     }
+    if (!await mintaPin(context, judul: 'Masukkan PIN untuk donasi')) return;
+    if (!mounted) return;
     widget.sumber.value -= o.$2;
     riwayat.value = [('Donasi ${o.$1}', 'Terima kasih sudah peduli', -o.$2), ...riwayat.value];
     final m = ScaffoldMessenger.of(context);
@@ -391,7 +492,23 @@ class _PengaturanSheet extends StatefulWidget {
 }
 
 class _PengaturanSheetState extends State<_PengaturanSheet> {
-  bool _wa = true, _pin = false, _email = true;
+  Future<void> _gantiPin(bool nyala) async {
+    final m = ScaffoldMessenger.of(context);
+    if (nyala) {
+      final ok = await buatPin(context);
+      if (!mounted) return;
+      setState(() {});
+      if (ok) m.showSnackBar(const SnackBar(content: Text('PIN aktif. PIN diminta saat tarik saldo dan donasi')));
+    } else {
+      final ok = await mintaPin(context, judul: 'Masukkan PIN untuk menonaktifkan');
+      if (!mounted) return;
+      if (ok) {
+        _pin = null;
+        setState(() {});
+        m.showSnackBar(const SnackBar(content: Text('PIN dinonaktifkan')));
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -399,9 +516,26 @@ class _PengaturanSheetState extends State<_PengaturanSheet> {
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Pengaturan Akun', style: _judul),
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Notifikasi WhatsApp'), subtitle: const Text('Info setoran dan penjemputan'), value: _wa, onChanged: (v) => setState(() => _wa = v)),
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Notifikasi Email'), value: _email, onChanged: (v) => setState(() => _email = v)),
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Keamanan PIN'), subtitle: const Text('Minta PIN saat tarik saldo'), value: _pin, onChanged: (v) => setState(() => _pin = v)),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Notifikasi WhatsApp'),
+          subtitle: const Text('Info setoran dan penjemputan'),
+          value: _notifWa,
+          onChanged: (v) => setState(() => _notifWa = v),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Notifikasi Email'),
+          value: _notifEmail,
+          onChanged: (v) => setState(() => _notifEmail = v),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Keamanan PIN'),
+          subtitle: Text(pinAktif ? 'Aktif: PIN diminta saat tarik saldo dan donasi' : 'Minta PIN saat tarik saldo dan donasi'),
+          value: pinAktif,
+          onChanged: _gantiPin,
+        ),
         const SizedBox(height: 8),
         FilledButton(
           onPressed: () {
@@ -411,6 +545,56 @@ class _PengaturanSheetState extends State<_PengaturanSheet> {
           },
           child: const Text('Simpan'),
         ),
+      ]),
+    );
+  }
+}
+
+class _EditProfilSheet extends StatefulWidget {
+  const _EditProfilSheet();
+  @override
+  State<_EditProfilSheet> createState() => _EditProfilSheetState();
+}
+
+class _EditProfilSheetState extends State<_EditProfilSheet> {
+  final _nama = TextEditingController(text: namaPengguna.value);
+  final _lokasi = TextEditingController(text: lokasiPengguna.value);
+  String? _errNama, _errLokasi;
+
+  @override
+  void dispose() {
+    _nama.dispose();
+    _lokasi.dispose();
+    super.dispose();
+  }
+
+  void _simpan() {
+    final n = _nama.text.trim();
+    final l = _lokasi.text.trim();
+    setState(() {
+      _errNama = n.length < 3 ? 'Nama minimal 3 karakter' : null;
+      _errLokasi = l.isEmpty ? 'Lokasi wajib diisi' : null;
+    });
+    if (_errNama != null || _errLokasi != null) return;
+    namaPengguna.value = n;
+    lokasiPengguna.value = l;
+    final m = ScaffoldMessenger.of(context);
+    Navigator.pop(context);
+    m.showSnackBar(const SnackBar(content: Text('Profil diperbarui')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Edit Profil', style: _judul),
+        const SizedBox(height: 16),
+        TextField(controller: _nama, decoration: InputDecoration(labelText: 'Nama lengkap', prefixIcon: const Icon(Icons.person_outline), errorText: _errNama)),
+        const SizedBox(height: 12),
+        TextField(controller: _lokasi, decoration: InputDecoration(labelText: 'Lokasi', prefixIcon: const Icon(Icons.place_outlined), errorText: _errLokasi)),
+        const SizedBox(height: 16),
+        FilledButton(onPressed: _simpan, child: const Text('Simpan Perubahan')),
       ]),
     );
   }

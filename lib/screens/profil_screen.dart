@@ -136,15 +136,27 @@ class _ProfilScreenState extends State<ProfilScreen> {
             const Positioned(right: 0, bottom: 0, child: CircleAvatar(radius: 11, backgroundColor: kGreen, child: Icon(Icons.verified, size: 14, color: Colors.white))),
           ]),
           const SizedBox(width: 16),
-          const Expanded(
+          Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Budi Santoso', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-              Row(children: [Icon(Icons.place_outlined, size: 16, color: kMuted), Text(' Tebet, Jakarta Selatan', style: TextStyle(color: kMuted))]),
-              SizedBox(height: 6),
-              Wrap(spacing: 6, runSpacing: 4, children: [Pill('Pahlawan Hijau Lvl 3', icon: Icons.emoji_events_outlined), Pill('Ksatria Plastik', bg: kBlue, fg: kInk)]),
+              ValueListenableBuilder<String>(
+                valueListenable: namaPengguna,
+                builder: (_, n, __) => Text(n, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+              ),
+              ValueListenableBuilder<String>(
+                valueListenable: lokasiPengguna,
+                builder: (_, l, __) => Row(children: [
+                  const Icon(Icons.place_outlined, size: 16, color: kMuted),
+                  Flexible(child: Text(' $l', style: const TextStyle(color: kMuted))),
+                ]),
+              ),
+              const SizedBox(height: 6),
+              const Wrap(spacing: 6, runSpacing: 4, children: [
+                Pill('Pahlawan Hijau Lvl 3', icon: Icons.emoji_events_outlined),
+                Pill('Ksatria Plastik', bg: kBlue, fg: kInk),
+              ]),
             ]),
           ),
-          IconButton(onPressed: () => pengaturanAkun(context), icon: const Icon(Icons.edit_outlined, color: kGreen)),
+          IconButton(onPressed: () => editProfil(context), icon: const Icon(Icons.edit_outlined, color: kGreen)),
         ]),
         const SizedBox(height: 16),
         const Row(children: [

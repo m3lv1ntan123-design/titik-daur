@@ -47,7 +47,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-    List<Lokasi> get _hasil {
+  List<Lokasi> get _hasil {
     final r = kLokasi
         .where((l) => _f == 'Semua' || l.tags.any((t) => t.contains(_f)))
         .where((l) => l.nama.toLowerCase().contains(_q.toLowerCase()))
@@ -61,6 +61,69 @@ class _HomeScreenState extends State<HomeScreen> {
       r.sort((a, b) => a.km.compareTo(b.km));
     }
     return r;
+  }
+
+  bool get _filterAktif => _urut != 'Jarak terdekat' || _maxKm < 5 || _minRating > 0;
+
+  void _bukaFilter() {
+    var urut = _urut;
+    var maxKm = _maxKm;
+    var minRating = _minRating;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Filter Lokasi', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            const Text('Urutkan', style: TextStyle(fontWeight: FontWeight.bold)),
+            Wrap(spacing: 8, children: [
+              for (final u in ['Jarak terdekat', 'Rating tertinggi', 'Ulasan terbanyak'])
+                ChoiceChip(label: Text(u), selected: urut == u, selectedColor: kMint, onSelected: (_) => setS(() => urut = u)),
+            ]),
+            const SizedBox(height: 16),
+            Text('Jarak maksimal: ${maxKm.toStringAsFixed(1)} km', style: const TextStyle(fontWeight: FontWeight.bold)),
+            Slider(value: maxKm, min: 1, max: 5, divisions: 8, activeColor: kGreen, onChanged: (v) => setS(() => maxKm = v)),
+            const Text('Rating minimal', style: TextStyle(fontWeight: FontWeight.bold)),
+            Wrap(spacing: 8, children: [
+              for (final r in [0.0, 4.7, 4.8, 4.9])
+                ChoiceChip(label: Text(r == 0 ? 'Semua' : '$r+'), selected: minRating == r, selectedColor: kMint, onSelected: (_) => setS(() => minRating = r)),
+            ]),
+            const SizedBox(height: 20),
+            Row(children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => setS(() {
+                    urut = 'Jarak terdekat';
+                    maxKm = 5;
+                    minRating = 0;
+                  }),
+                  child: const Text('Reset'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () {
+                    setState(() {
+                      _urut = urut;
+                      _maxKm = maxKm;
+                      _minRating = minRating;
+                    });
+                    Navigator.pop(ctx);
+                  },
+                  child: const Text('Terapkan'),
+                ),
+              ),
+            ]),
+          ]),
+        ),
+      ),
+    );
   }
 
   Widget _saldo() => Container(
@@ -252,10 +315,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return AdaptivePage(
       builder: (wide) {
         final sapa = Row(children: [
-          const Expanded(
+          Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Halo, Budi! 🌱', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: kInk)),
-              Text('Siap berkontribusi untuk bumi hari ini?', style: TextStyle(color: kMuted)),
+              ValueListenableBuilder<String>(
+                valueListenable: namaPengguna,
+                builder: (_, n, __) => Text('Halo, ${n.split(' ').first}! 🌱', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: kInk)),
+              ),
+              const Text('Siap berkontribusi untuk bumi hari ini?', style: TextStyle(color: kMuted)),
             ]),
           ),
           const Pill('Pahlawan Hijau Lvl 3', icon: Icons.workspace_premium_outlined),
@@ -281,11 +347,19 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-              child: const Icon(Icons.tune),
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: _bukaFilter,
+              child: Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: _filterAktif ? kMint : Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: _filterAktif ? Border.all(color: kGreen) : null,
+                ),
+                child: const Icon(Icons.tune),
+              ),
             ),
           ]),
           gap,
@@ -299,6 +373,9 @@ class _HomeScreenState extends State<HomeScreen> {
             onAction: () => setState(() {
               _f = 'Semua';
               _q = '';
+              _urut = 'Jarak terdekat';
+              _maxKm = 5;
+              _minRating = 0;
             }),
           ),
           if (hasil.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Lokasi tidak ditemukan'))),
