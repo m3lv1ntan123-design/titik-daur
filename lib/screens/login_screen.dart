@@ -15,10 +15,12 @@ class _LoginScreenState extends State<LoginScreen> {
   final _key = GlobalKey<FormState>();
   bool _daftar = false, _hide = true;
   final _nama = TextEditingController();
+  final _kontak = TextEditingController();
 
   @override
   void dispose() {
     _nama.dispose();
+    _kontak.dispose();
     super.dispose();
   }
 
@@ -46,6 +48,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void _go() {
     if (_key.currentState!.validate()) {
       if (_daftar) namaPengguna.value = _nama.text.trim(); // nama yang diketik saat daftar jadi nama akun
+      kontakPengguna.value = _kontak.text.trim(); // email / nomor yang dipakai masuk
       _masuk();
     }
   }
@@ -114,6 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ],
             _label('Nomor WhatsApp atau Email', trailing: 'Wajib'),
             TextFormField(
+              controller: _kontak,
               autovalidateMode: AutovalidateMode.onUserInteraction,
               keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(

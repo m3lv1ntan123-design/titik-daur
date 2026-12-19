@@ -4,12 +4,13 @@ import 'data.dart';
 import 'screens/detail_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
-
+import 'screens/login_screen.dart';
 /// Data bersama (state sederhana tanpa database, hilang saat aplikasi di-restart).
 final saldo = ValueNotifier<int>(148500); // Saldo Tabungan (Beranda)
 final dompet = ValueNotifier<int>(385000); // Dompet Hijau (Profil)
 final namaPengguna = ValueNotifier<String>('Melvin Tan');
 final lokasiPengguna = ValueNotifier<String>('Tebet, Jakarta Selatan');
+final kontakPengguna = ValueNotifier<String>('budi.santoso@gmail.com'); // email atau nomor WhatsApp dari form Login
 final riwayat = ValueNotifier<List<(String, String, int)>>([
   ('Bank Sampah Maju Jaya', 'Setor 14 kg Plastik & Kertas', 45000),
   ('Penjemputan Truk Titik Daur', 'Setor 20 kg Kardus', 50000),
@@ -292,6 +293,104 @@ void pusatBantuan(BuildContext context) => _sheet(
         ]),
       ),
     );
+
+/// Kartu akun yang muncul saat ikon profil di pojok kanan atas ditekan.
+void tampilAkunKartu(BuildContext context) {
+  final nav = Navigator.of(context);
+  final atas = MediaQuery.of(context).padding.top + kToolbarHeight;
+
+  Widget baris(IconData i, String label, Widget isi) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(i, size: 20, color: kGreen),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: const TextStyle(color: kMuted, fontSize: 12)),
+              isi,
+            ]),
+          ),
+        ]),
+      );
+
+  showDialog<void>(
+    context: context,
+    barrierColor: Colors.black26,
+    builder: (ctx) => Align(
+      alignment: Alignment.topRight,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, atas, 16, 0),
+        child: Material(
+          color: Colors.white,
+          elevation: 8,
+          borderRadius: BorderRadius.circular(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 340),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  AvatarFoto(radius: 28),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      ValueListenableBuilder<String>(
+                        valueListenable: namaPengguna,
+                        builder: (_, n, __) => Text(n, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      ),
+                      const SizedBox(height: 4),
+                      const Pill('Akun Terverifikasi', icon: Icons.verified_outlined),
+                    ]),
+                  ),
+                  IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close, size: 20)),
+                ]),
+                const Divider(height: 24),
+                ValueListenableBuilder<String>(
+                  valueListenable: kontakPengguna,
+                  builder: (_, k, __) => baris(
+                    k.contains('@') ? Icons.email_outlined : Icons.phone_outlined,
+                    k.contains('@') ? 'Email' : 'Nomor WhatsApp',
+                    Text(k, style: _bold),
+                  ),
+                ),
+                ValueListenableBuilder<String>(
+                  valueListenable: lokasiPengguna,
+                  builder: (_, l, __) => baris(Icons.place_outlined, 'Lokasi', Text(l, style: _bold)),
+                ),
+                ValueListenableBuilder<int>(
+                  valueListenable: saldo,
+                  builder: (_, v, __) => baris(Icons.savings_outlined, 'Saldo Tabungan', Text(rp(v), style: _bold)),
+                ),
+                ValueListenableBuilder<int>(
+                  valueListenable: dompet,
+                  builder: (_, v, __) => baris(Icons.account_balance_wallet_outlined, 'Dompet Hijau', Text(rp(v), style: _bold)),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    navIndex.value = 3; // tab Profil
+                  },
+                  icon: const Icon(Icons.person_outline),
+                  label: const Text('Lihat Profil'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    nav.pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
+                  },
+                  icon: const Icon(Icons.logout, color: Colors.red),
+                  label: const Text('Keluar', style: TextStyle(color: Colors.red)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 class _SetorSheet extends StatefulWidget {
   final Lokasi l;

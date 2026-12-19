@@ -52,7 +52,7 @@ class Shell extends StatelessWidget {
             padding: const EdgeInsets.only(right: 16),
             child: InkWell(
               customBorder: const CircleBorder(),
-              onTap: () => navIndex.value = 3,
+              onTap: () => tampilAkunKartu(context),
               child: AvatarFoto(radius: 16),
             ),
           ),
