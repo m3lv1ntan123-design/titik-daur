@@ -168,7 +168,7 @@ class DetailScreen extends StatelessWidget {
     final lokasiPanel = Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _judul(Icons.map_outlined, 'Lokasi & Navigasi'),
-        FakeMap(height: 160, label: l.nama),
+        FakeMap(height: 160, lokasiAnda: false, pins: [MapPin(const Alignment(0, .15), label: l.nama, aktif: true)]),
       ]),
     );
 

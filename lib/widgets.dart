@@ -3,6 +3,7 @@ import 'data.dart';
 import 'screens/detail_screen.dart';
 import 'theme.dart';
 import 'aksi.dart';
+import 'dart:math' as math;
 /// Indeks tab aktif (0 Beranda, 1 Peta, 2 Pesanan, 3 Profil).
 final navIndex = ValueNotifier<int>(0);
 
@@ -156,62 +157,262 @@ class ChipBar extends StatelessWidget {
       );
 }
 
-/// Peta statis (placeholder) digambar dengan CustomPaint.
-class FakeMap extends StatelessWidget {
+/// Posisi pin tiap lokasi di peta (urutan sama dengan kLokasi), dalam koordinat Alignment -1..1.
+const kPosisiPin = [Alignment(-.35, -.30), Alignment(.30, -.55), Alignment(.55, .20), Alignment(-.55, .35)];
+
+/// Satu pin di peta.
+class MapPin {
+  final Alignment pos;
+  final String? label;
+  final bool aktif;
+  final VoidCallback? onTap;
+  const MapPin(this.pos, {this.label, this.aktif = false, this.onTap});
+}
+
+/// Peta ilustrasi yang digambar dengan CustomPaint (gedung, taman, sungai, jalan, label).
+/// [pins] kosong = tiga pin dekoratif. [interaktif] = bisa digeser dan di-zoom.
+class FakeMap extends StatefulWidget {
   final double? height;
   final String? label;
-  const FakeMap({super.key, this.height, this.label});
+  final List<MapPin>? pins;
+  final bool interaktif;
+  final bool lokasiAnda;
+  final double radius;
+  const FakeMap({super.key, this.height, this.label, this.pins, this.interaktif = false, this.lokasiAnda = true, this.radius = 16});
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: SizedBox(
-          height: height,
-          child: Stack(fit: StackFit.expand, children: [
-            CustomPaint(painter: _MapPainter()),
-            const Align(alignment: Alignment(-.5, -.4), child: _Pin()),
-            const Align(alignment: Alignment(.5, -.2), child: _Pin()),
-            const Align(alignment: Alignment(-.1, .35), child: _Pin()),
-            if (label != null) Align(alignment: const Alignment(0, .8), child: Pill(label!, bg: Colors.white, fg: kInk)),
-          ]),
+  State<FakeMap> createState() => _FakeMapState();
+}
+
+class _FakeMapState extends State<FakeMap> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Widget _titikAnda() => AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) {
+          final t = _c.value;
+          return Stack(alignment: Alignment.center, children: [
+            Container(
+              width: 18 + 46 * t,
+              height: 18 + 46 * t,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF1A73E8).withAlpha((70 * (1 - t)).round())),
+            ),
+            Container(
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(
+                color: const Color(0xFF1A73E8),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 3),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+              ),
+            ),
+          ]);
+        },
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final pins = [...(widget.pins ?? const [MapPin(Alignment(-.5, -.4)), MapPin(Alignment(.5, -.2)), MapPin(Alignment(-.1, .35))])];
+    pins.sort((a, b) => (a.aktif ? 1 : 0) - (b.aktif ? 1 : 0)); // pin aktif digambar paling atas
+
+    Widget peta = Stack(fit: StackFit.expand, children: [
+      const RepaintBoundary(child: CustomPaint(painter: _MapPainter())),
+      if (widget.lokasiAnda) Align(alignment: const Alignment(.05, .12), child: _titikAnda()),
+      for (final p in pins)
+        Align(
+          alignment: p.pos,
+          child: Transform.translate(offset: Offset(0, -(p.aktif ? 28.0 : 22.0)), child: _PinWidget(p)), // ujung pin tepat di titik lokasi
         ),
-      );
-}
+    ]);
+    if (widget.interaktif) peta = InteractiveViewer(minScale: 1, maxScale: 3, child: peta);
 
-class _Pin extends StatelessWidget {
-  const _Pin();
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 34,
-        height: 34,
-        decoration: const BoxDecoration(color: kGreen, shape: BoxShape.circle),
-        child: const Icon(Icons.recycling, color: Colors.white, size: 20),
-      );
-}
-
-class _MapPainter extends CustomPainter {
-  @override
-  void paint(Canvas c, Size s) {
-    c.drawRect(Offset.zero & s, Paint()..color = const Color(0xFFE6EEE4));
-    c.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(s.width * .6, s.height * .55, s.width * .35, s.height * .3), const Radius.circular(24)),
-      Paint()..color = const Color(0xFFCFE6CF),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(widget.radius),
+      child: SizedBox(
+        height: widget.height,
+        child: Stack(fit: StackFit.expand, children: [
+          peta,
+          if (widget.label != null) Align(alignment: const Alignment(0, .8), child: Pill(widget.label!, bg: Colors.white, fg: kInk)),
+        ]),
+      ),
     );
-    final road = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 14
-      ..strokeCap = StrokeCap.round;
-    c.drawLine(Offset(0, s.height * .3), Offset(s.width, s.height * .45), road);
-    c.drawLine(Offset(s.width * .35, 0), Offset(s.width * .45, s.height), road);
-    c.drawLine(Offset(s.width * .8, 0), Offset(s.width * .7, s.height), road);
-    road.strokeWidth = 9;
-    c.drawLine(Offset(0, s.height * .8), Offset(s.width, s.height * .7), road);
+  }
+}
+
+class _PinWidget extends StatelessWidget {
+  final MapPin p;
+  const _PinWidget(this.p);
+
+  @override
+  Widget build(BuildContext context) {
+    final w = p.aktif ? 44.0 : 34.0;
+    final h = w * 1.28;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: p.onTap,
+      child: SizedBox(
+        width: w,
+        height: h,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Positioned.fill(child: CustomPaint(painter: _PinPainter(p.aktif ? kGreen : const Color(0xFF3C8D6A)))),
+          Positioned(top: w / 2 - 10, left: 0, right: 0, child: const Center(child: Icon(Icons.recycling, size: 20, color: Colors.white))),
+          if (p.label != null && p.aktif)
+            Positioned(
+              bottom: h + 6,
+              left: -90,
+              right: -90,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2))],
+                  ),
+                  child: Text(p.label!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: kInk)),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Pin berbentuk tetesan: lingkaran + segitiga digabung dengan Path.combine.
+class _PinPainter extends CustomPainter {
+  final Color color;
+  const _PinPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final r = s.width / 2;
+    final path = Path.combine(
+      PathOperation.union,
+      Path()..addOval(Rect.fromCircle(center: Offset(r, r), radius: r)),
+      Path()
+        ..moveTo(r - r * .78, r * 1.55)
+        ..lineTo(r, s.height)
+        ..lineTo(r + r * .78, r * 1.55)
+        ..close(),
+    );
+    canvas.drawPath(path.shift(const Offset(0, 3)), Paint()..color = Colors.black26..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    canvas.drawPath(path, Paint()..color = color);
+    canvas.drawPath(path, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PinPainter old) => old.color != color;
+}
+
+/// Gambar dasar peta: gedung, taman, sungai, jalan, dan nama jalan.
+class _MapPainter extends CustomPainter {
+  const _MapPainter();
+
+  // x1, y1, x2, y2 (pecahan lebar/tinggi), lebar jalan, nama
+  static const _jalan = [
+    (0.0, 0.30, 1.0, 0.45, 18.0, 'Jl. Tebet Raya'),
+    (0.35, 0.0, 0.45, 1.0, 18.0, 'Jl. Tebet Timur Dalam'),
+    (0.80, 0.0, 0.70, 1.0, 13.0, 'Jl. Tebet Barat'),
+    (0.0, 0.12, 1.0, 0.20, 8.0, ''),
+    (0.17, 0.0, 0.22, 1.0, 8.0, ''),
+    (0.58, 0.0, 0.62, 1.0, 8.0, ''),
+    (0.0, 0.62, 1.0, 0.56, 9.0, ''),
+  ];
+
+  void _teks(Canvas c, String t, Offset pos, double ang, Color col, double size, {bool bold = false}) {
+    final tp = TextPainter(
+      text: TextSpan(text: t, style: TextStyle(color: col, fontSize: size, fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    c.save();
+    c.translate(pos.dx, pos.dy);
+    c.rotate(ang);
+    tp.paint(c, Offset(-tp.width / 2, -tp.height / 2));
+    c.restore();
+  }
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width, h = s.height;
+    canvas.drawRect(Offset.zero & s, Paint()..color = const Color(0xFFEDF1E8));
+
+    // Gedung-gedung kecil sebagai tekstur kota
+    final rnd = math.Random(7);
+    final gedung = Paint()..color = const Color(0xFFE1E6DA);
+    for (double y = 6; y < h; y += 24) {
+      for (double x = 6; x < w; x += 24) {
+        if (rnd.nextDouble() < .25) continue;
+        final bw = 10 + rnd.nextDouble() * 10;
+        final bh = 9 + rnd.nextDouble() * 10;
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTWH(x + rnd.nextDouble() * 4, y + rnd.nextDouble() * 4, bw, bh), const Radius.circular(3)),
+          gedung,
+        );
+      }
+    }
+
+    // Sungai
+    final sungai = Path()
+      ..moveTo(-10, h * .92)
+      ..cubicTo(w * .30, h * .78, w * .60, h * 1.02, w + 10, h * .82);
+    canvas.drawPath(sungai, Paint()..style = PaintingStyle.stroke..strokeWidth = 30..strokeCap = StrokeCap.round..color = const Color(0xFFCFE2F0));
+    canvas.drawPath(sungai, Paint()..style = PaintingStyle.stroke..strokeWidth = 22..strokeCap = StrokeCap.round..color = const Color(0xFFB9D6EC));
+
+    // Taman
+    void taman(Rect r, String nama) {
+      final rr = RRect.fromRectAndRadius(r, const Radius.circular(22));
+      canvas.drawRRect(rr, Paint()..color = const Color(0xFFD3E8D0));
+      canvas.drawRRect(rr, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = const Color(0xFFBFDCBB));
+      final tr = math.Random(r.left.toInt());
+      final pohon = Paint()..color = const Color(0xFFB4D8B3);
+      final n = (r.width * r.height / 1400).clamp(6, 60).toInt();
+      for (var i = 0; i < n; i++) {
+        canvas.drawCircle(
+          Offset(r.left + 10 + tr.nextDouble() * (r.width - 20), r.top + 10 + tr.nextDouble() * (r.height - 20)),
+          5 + tr.nextDouble() * 4,
+          pohon,
+        );
+      }
+      if (r.width > 90) _teks(canvas, nama, r.center, 0, const Color(0xFF5E8F62), 10.5, bold: true);
+    }
+
+    taman(Rect.fromLTWH(w * .62, h * .50, w * .28, h * .22), 'Taman Tebet');
+    taman(Rect.fromLTWH(w * .04, h * .40, w * .20, h * .16), 'Taman');
+
+    // Jalan: garis tepi dulu, lalu isi putih (supaya persimpangan menyatu)
+    final tepi = Paint()..color = const Color(0xFFD5DAD0)..strokeCap = StrokeCap.round;
+    final isi = Paint()..color = Colors.white..strokeCap = StrokeCap.round;
+    for (final j in _jalan) {
+      canvas.drawLine(Offset(j.$1 * w, j.$2 * h), Offset(j.$3 * w, j.$4 * h), tepi..strokeWidth = j.$5 + 4);
+    }
+    for (final j in _jalan) {
+      canvas.drawLine(Offset(j.$1 * w, j.$2 * h), Offset(j.$3 * w, j.$4 * h), isi..strokeWidth = j.$5);
+    }
+
+    // Nama jalan dan sungai (hanya di peta yang cukup besar)
+    if (w > 300 && h > 200) {
+      for (final j in _jalan) {
+        if (j.$6.isEmpty) continue;
+        final a = Offset(j.$1 * w, j.$2 * h), b = Offset(j.$3 * w, j.$4 * h);
+        var ang = math.atan2(b.dy - a.dy, b.dx - a.dx);
+        if (ang > math.pi / 2 || ang < -math.pi / 2) ang += math.pi;
+        _teks(canvas, j.$6, Offset.lerp(a, b, .22)!, ang, const Color(0xFF8B9488), 9.5);
+      }
+      _teks(canvas, 'Sungai', Offset(w * .18, h * .86), -.12, const Color(0xFF6C9BBF), 10);
+    }
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter old) => false;
 }
-
 /// Kartu lokasi di Beranda.
 class LokasiTile extends StatelessWidget {
   final Lokasi l;

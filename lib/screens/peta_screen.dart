@@ -16,17 +16,27 @@ class PetaScreen extends StatefulWidget {
 class _PetaScreenState extends State<PetaScreen> {
   String _f = 'Semua';
   Lokasi? _pilih; // lokasi yang sedang dipilih
+  final _keys = <String, GlobalKey>{};
 
   void _info(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
 
-  Widget _peta(double bottomPad) => Stack(children: [
-        const Positioned.fill(child: FakeMap()),
+  /// Pilih lokasi (dari pin atau kartu) lalu gulir daftar ke kartunya.
+  void _pilihLokasi(Lokasi l) {
+    setState(() => _pilih = l);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _keys[l.nama]?.currentContext;
+      if (ctx != null) Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 300), alignment: .05);
+    });
+  }
+
+  Widget _peta(double bottomPad, List<MapPin> pins) => Stack(children: [
+        Positioned.fill(child: FakeMap(interaktif: true, radius: 0, pins: pins)),
         Positioned(
           top: 12, left: 16, right: 16,
           child: Column(children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8)]),
               child: const Row(children: [
                 Icon(Icons.search),
                 SizedBox(width: 10),
@@ -61,6 +71,7 @@ class _PetaScreenState extends State<PetaScreen> {
       ]);
 
   Widget _kartu(Lokasi l, bool aktif) => Padding(
+        key: _keys.putIfAbsent(l.nama, () => GlobalKey()),
         padding: const EdgeInsets.only(bottom: 12),
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
@@ -119,8 +130,7 @@ class _PetaScreenState extends State<PetaScreen> {
         ),
       );
 
-  Widget _sheet(List<Lokasi> data, {required bool wide}) {
-    final aktif = (_pilih != null && data.contains(_pilih)) ? _pilih : (data.isEmpty ? null : data.first);
+  Widget _sheet(List<Lokasi> data, Lokasi? aktif, {required bool wide}) {
     return Container(
       decoration: BoxDecoration(
         color: kBg,
@@ -143,17 +153,27 @@ class _PetaScreenState extends State<PetaScreen> {
   Widget build(BuildContext context) {
     final data = kLokasi.where((l) => _f == 'Semua' || l.tags.any((t) => t.contains(_f))).toList()
       ..sort((a, b) => a.km.compareTo(b.km));
+    final aktif = (_pilih != null && data.contains(_pilih)) ? _pilih : (data.isEmpty ? null : data.first);
+    final pins = [
+      for (final l in data)
+        MapPin(
+          kPosisiPin[kLokasi.indexOf(l) % kPosisiPin.length],
+          label: l.nama,
+          aktif: l == aktif,
+          onTap: () => _pilihLokasi(l),
+        ),
+    ];
     return LayoutBuilder(builder: (context, c) {
       if (c.maxWidth >= kWide) {
         return Row(children: [
-          Expanded(child: _peta(24)),
-          SizedBox(width: 400, child: _sheet(data, wide: true)),
+          Expanded(child: _peta(24, pins)),
+          SizedBox(width: 400, child: _sheet(data, aktif, wide: true)),
         ]);
       }
       final h = c.maxHeight * .46;
       return Stack(children: [
-        Positioned.fill(child: _peta(h + 16)),
-        Positioned(left: 0, right: 0, bottom: 0, height: h, child: _sheet(data, wide: false)),
+        Positioned.fill(child: _peta(h + 16, pins)),
+        Positioned(left: 0, right: 0, bottom: 0, height: h, child: _sheet(data, aktif, wide: false)),
       ]);
     });
   }
