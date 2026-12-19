@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'data.dart';
 import 'screens/detail_screen.dart';
 import 'theme.dart';
-
+import 'aksi.dart';
 /// Indeks tab aktif (0 Beranda, 1 Peta, 2 Pesanan, 3 Profil).
 final navIndex = ValueNotifier<int>(0);
 
@@ -247,7 +247,18 @@ class LokasiTile extends StatelessWidget {
                     ]),
                   ]),
                 ),
-                const Icon(Icons.bookmark_border, color: kMuted),
+                ValueListenableBuilder<Set<String>>(
+                  valueListenable: favorit,
+                  builder: (ctx, set, _) {
+                    final on = set.contains(l.nama);
+                    return IconButton(
+                      tooltip: on ? 'Hapus dari favorit' : 'Simpan ke favorit',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => toggleFavorit(ctx, l),
+                      icon: Icon(on ? Icons.bookmark : Icons.bookmark_border, color: on ? kGreen : kMuted),
+                    );
+                  },
+                ),
               ]),
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 6, children: [for (final t in l.tags) tagPill(t)]),

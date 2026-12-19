@@ -266,7 +266,15 @@ class _ProfilScreenState extends State<ProfilScreen> {
       const SectionHead('Preferensi & Akun'),
       Panel(
         child: Column(children: [
-          _menu(Icons.bookmark_border, 'Lokasi Tersimpan (Favorite)', '3 Bank Sampah langganan', () => lokasiTersimpan(context)),
+          ValueListenableBuilder<Set<String>>(
+            valueListenable: favorit,
+            builder: (_, s, __) => _menu(
+              Icons.bookmark_border,
+              'Lokasi Tersimpan (Favorite)',
+              s.isEmpty ? 'Belum ada lokasi tersimpan' : '${s.length} Bank Sampah langganan',
+              () => lokasiTersimpan(context),
+            ),
+          ),
           _menu(Icons.workspace_premium_outlined, 'Sertifikat Kontribusi Lingkungan', 'Unduh sertifikat PDF resmi DLH', () => sertifikat(context), badge: const Pill('Baru', bg: kPeach, fg: Color(0xFF7A4100))),
           _menu(Icons.school_outlined, 'Pusat Bantuan & Edukasi Daur Ulang', 'Katalog harga pilah & tips kompos', () => pusatBantuan(context)),
           _menu(Icons.tune, 'Pengaturan Akun', 'Keamanan PIN, notifikasi WhatsApp', () => pengaturanAkun(context)),

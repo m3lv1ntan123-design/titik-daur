@@ -4,7 +4,7 @@ import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// Layout dasar: Center, Container, Padding, SizedBox, Align.
+/// Layout dasar: Center, Container, Padding, SizedBox, Align. Plus validasi formulir.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
   @override
@@ -15,10 +15,29 @@ class _LoginScreenState extends State<LoginScreen> {
   final _key = GlobalKey<FormState>();
   bool _daftar = false, _hide = true;
 
-  void _go() {
-    if (_key.currentState!.validate()) {
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const Shell()));
+  /// Validasi kolom "Nomor WhatsApp atau Email".
+  /// - Ada tanda @  -> dianggap email, harus berakhiran @gmail.com
+  /// - Tidak ada @  -> dianggap nomor, hanya angka, 10 sampai 13 digit
+  static String? _cekKontak(String? v) {
+    final t = (v ?? '').trim();
+    if (t.isEmpty) return 'Wajib diisi';
+
+    if (t.contains('@')) {
+      final ok = RegExp(r'^[A-Za-z0-9._%+\-]+@gmail\.com$', caseSensitive: false).hasMatch(t);
+      return ok ? null : 'Email harus berakhiran @gmail.com (contoh: nama@gmail.com)';
     }
+
+    final angka = t.replaceAll(RegExp(r'[\s\-]'), ''); // spasi dan tanda minus diabaikan
+    if (!RegExp(r'^\d+$').hasMatch(angka)) return 'Masukkan nomor (angka saja) atau email @gmail.com';
+    if (angka.length < 10) return 'Nomor minimal 10 digit (sekarang ${angka.length})';
+    if (angka.length > 13) return 'Nomor maksimal 13 digit (sekarang ${angka.length})';
+    return null;
+  }
+
+  void _masuk() => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const Shell()));
+
+  void _go() {
+    if (_key.currentState!.validate()) _masuk();
   }
 
   Widget _label(String t, {String? trailing}) => Padding(
@@ -76,26 +95,37 @@ class _LoginScreenState extends State<LoginScreen> {
             if (_daftar) ...[
               _label('Nama Lengkap'),
               TextFormField(
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 decoration: const InputDecoration(prefixIcon: Icon(Icons.person_outline), hintText: 'Nama kamu'),
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null,
+                validator: (v) => (v == null || v.trim().length < 3) ? 'Nama minimal 3 karakter' : null,
               ),
               gap,
             ],
             _label('Nomor WhatsApp atau Email', trailing: 'Wajib'),
             TextFormField(
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.badge_outlined), hintText: '08123456789 atau nama@email.com'),
-              validator: (v) => (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.badge_outlined),
+                hintText: '08123456789 atau nama@gmail.com',
+                helperText: 'Nomor 10 sampai 13 digit, atau email @gmail.com',
+              ),
+              validator: _cekKontak,
             ),
             gap,
             _label('Kata Sandi', trailing: 'Lupa Kata Sandi?'),
             TextFormField(
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               obscureText: _hide,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.lock_outline),
                 hintText: 'Masukkan kata sandi aman',
-                suffixIcon: IconButton(icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => _hide = !_hide)),
+                suffixIcon: IconButton(
+                  icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                  onPressed: () => setState(() => _hide = !_hide),
+                ),
               ),
-              validator: (v) => (v == null || v.length < 6) ? 'Minimal 6 karakter' : null,
+              validator: (v) => (v == null || v.length < 6) ? 'Kata sandi minimal 6 karakter' : null,
             ),
             gap,
             FilledButton(
@@ -107,27 +137,41 @@ class _LoginScreenState extends State<LoginScreen> {
               ]),
             ),
             gap,
-            Row(children: const [
+            const Row(children: [
               Expanded(child: Divider()),
               Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('atau masuk dengan', style: TextStyle(color: kMuted))),
               Expanded(child: Divider()),
             ]),
             gap,
             Row(children: [
-              Expanded(child: OutlinedButton.icon(onPressed: _go, icon: const Icon(Icons.g_mobiledata, size: 30), label: const Text('Lanjutkan Akun Google'))),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _masuk,
+                  icon: const Icon(Icons.g_mobiledata, size: 30),
+                  label: const Text('Lanjutkan Akun Google'),
+                ),
+              ),
               const SizedBox(width: 8),
-              Container(width: 64, height: 52, decoration: BoxDecoration(color: kMint, borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.fingerprint, color: kGreen)),
+              Material(
+                color: kMint,
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: _masuk,
+                  child: const SizedBox(width: 64, height: 52, child: Icon(Icons.fingerprint, color: kGreen)),
+                ),
+              ),
             ]),
           ]),
         ),
       );
 
-  Widget _kategori() => Panel(
+  Widget _kategori() => const Panel(
         color: kField,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Kategori Daur Ulang Diterima', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, children: const [
+          Text('Kategori Daur Ulang Diterima', style: TextStyle(fontWeight: FontWeight.bold)),
+          SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
             Pill('Plastik', bg: Colors.white, fg: kInk, icon: Icons.local_drink_outlined),
             Pill('Kertas', bg: Colors.white, fg: kInk, icon: Icons.description_outlined),
             Pill('Logam', bg: Colors.white, fg: kInk, icon: Icons.hardware),
@@ -174,7 +218,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 gap,
                 _kategori(),
                 gap,
-                const Text('Dengan mengetuk tombol masuk atau mendaftar, kamu menyetujui Syarat & Ketentuan serta Kebijakan Privasi Titik Daur Indonesia.', textAlign: TextAlign.center, style: TextStyle(color: kMuted, fontSize: 12)),
+                const Text(
+                  'Dengan mengetuk tombol masuk atau mendaftar, kamu menyetujui Syarat & Ketentuan serta Kebijakan Privasi Titik Daur Indonesia.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: kMuted, fontSize: 12),
+                ),
               ]),
             ),
           ),

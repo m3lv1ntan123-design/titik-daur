@@ -8,7 +8,7 @@ import 'widgets.dart';
 /// Data bersama (state sederhana tanpa database, hilang saat aplikasi di-restart).
 final saldo = ValueNotifier<int>(148500); // Saldo Tabungan (Beranda)
 final dompet = ValueNotifier<int>(385000); // Dompet Hijau (Profil)
-final namaPengguna = ValueNotifier<String>('Budi Santoso');
+final namaPengguna = ValueNotifier<String>('Melvin Tan');
 final lokasiPengguna = ValueNotifier<String>('Tebet, Jakarta Selatan');
 final riwayat = ValueNotifier<List<(String, String, int)>>([
   ('Bank Sampah Maju Jaya', 'Setor 14 kg Plastik & Kertas', 45000),
@@ -36,6 +36,22 @@ const _levelNama = ['Pemula Hijau', 'Pejuang Daur', 'Pahlawan Hijau', 'Penyelama
 
 String kgText(double v) => v.toStringAsFixed(1); // 142.5
 String kgRingkas(double v) => v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(1); // 14 atau 14.5
+
+/// Lokasi favorit (disimpan lewat ikon bookmark). Awalnya 3 lokasi, sesuai teks "3 Bank Sampah langganan" di desain.
+final favorit = ValueNotifier<Set<String>>({'Bank Sampah Maju Jaya', 'TPS 3R Berkah Alam', 'Bank Sampah Sejahtera 08'});
+
+void toggleFavorit(BuildContext context, Lokasi l) {
+  final s = {...favorit.value};
+  final tambah = s.add(l.nama);
+  if (!tambah) s.remove(l.nama);
+  favorit.value = s;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      duration: const Duration(seconds: 2),
+      content: Text(tambah ? '${l.nama} disimpan ke favorit' : '${l.nama} dihapus dari favorit'),
+    ));
+}
 
 String? _pin; // null = PIN nonaktif
 bool _notifWa = true, _notifEmail = true;
@@ -174,24 +190,39 @@ void lokasiTersimpan(BuildContext context) {
   final nav = Navigator.of(context);
   _sheet(
     context,
-    (ctx) => Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Lokasi Tersimpan', style: _judul),
-        const SizedBox(height: 8),
-        for (final l in kLokasi.take(3))
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: FotoBox(l.foto, size: 48),
-            title: Text(l.nama, style: _bold),
-            subtitle: Text('${l.km} km • Buka ${l.jam}'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.pop(ctx);
-              nav.push(MaterialPageRoute(builder: (_) => DetailScreen(lokasi: l)));
-            },
-          ),
-      ]),
+    (ctx) => ValueListenableBuilder<Set<String>>(
+      valueListenable: favorit,
+      builder: (_, set, __) {
+        final data = kLokasi.where((l) => set.contains(l.nama)).toList();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Lokasi Tersimpan', style: _judul),
+            const SizedBox(height: 8),
+            if (data.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: Text('Belum ada lokasi favorit.\nTekan ikon bookmark di kartu lokasi untuk menyimpan.', textAlign: TextAlign.center)),
+              ),
+            for (final l in data)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: FotoBox(l.foto, size: 48),
+                title: Text(l.nama, style: _bold),
+                subtitle: Text('${l.km} km • Buka ${l.jam}'),
+                trailing: IconButton(
+                  tooltip: 'Hapus dari favorit',
+                  icon: const Icon(Icons.bookmark, color: kGreen),
+                  onPressed: () => toggleFavorit(ctx, l),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  nav.push(MaterialPageRoute(builder: (_) => DetailScreen(lokasi: l)));
+                },
+              ),
+          ]),
+        );
+      },
     ),
   );
 }
