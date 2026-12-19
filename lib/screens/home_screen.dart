@@ -155,9 +155,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(12)),
-                  child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Total Daur Ulang', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                    Text('42.5 kg', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Total Daur Ulang', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                    ValueListenableBuilder<double>(
+                      valueListenable: kgTabungan,
+                      builder: (_, v, __) => Text('${kgText(v)} kg', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                    ),
                   ]),
                 ),
               ]),
@@ -324,7 +327,13 @@ class _HomeScreenState extends State<HomeScreen> {
               const Text('Siap berkontribusi untuk bumi hari ini?', style: TextStyle(color: kMuted)),
             ]),
           ),
-          const Pill('Pahlawan Hijau Lvl 3', icon: Icons.workspace_premium_outlined),
+          ValueListenableBuilder<double>(
+            valueListenable: kgTotal,
+            builder: (_, v, __) {
+              final lv = infoLevel(v);
+              return Pill('${lv.nama} Lvl ${lv.no}', icon: Icons.workspace_premium_outlined);
+            },
+          ),
         ]);
 
         final hero = wide

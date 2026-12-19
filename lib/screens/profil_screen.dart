@@ -150,33 +150,71 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 ]),
               ),
               const SizedBox(height: 6),
-              const Wrap(spacing: 6, runSpacing: 4, children: [
-                Pill('Pahlawan Hijau Lvl 3', icon: Icons.emoji_events_outlined),
-                Pill('Ksatria Plastik', bg: kBlue, fg: kInk),
-              ]),
+              ValueListenableBuilder<double>(
+                valueListenable: kgTotal,
+                builder: (_, v, __) {
+                  final lv = infoLevel(v);
+                  return Wrap(spacing: 6, runSpacing: 4, children: [
+                    Pill('${lv.nama} Lvl ${lv.no}', icon: Icons.emoji_events_outlined),
+                    const Pill('Ksatria Plastik', bg: kBlue, fg: kInk),
+                  ]);
+                },
+              ),
             ]),
           ),
           IconButton(onPressed: () => editProfil(context), icon: const Icon(Icons.edit_outlined, color: kGreen)),
         ]),
         const SizedBox(height: 16),
-        const Row(children: [
-          Expanded(child: Text('Progress ke Level 4 (Penyelamat Bumi)', style: TextStyle(fontSize: 12, color: kMuted))),
-          Text('142.5 / 200 kg', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-        ]),
-        const SizedBox(height: 6),
-        ClipRRect(borderRadius: BorderRadius.circular(8), child: const LinearProgressIndicator(value: .71, minHeight: 10, color: kGreen, backgroundColor: kField)),
+        ValueListenableBuilder<double>(
+          valueListenable: kgTotal,
+          builder: (_, v, __) {
+            final lv = infoLevel(v);
+            final target = lv.target;
+            return Column(children: [
+              Row(children: [
+                Expanded(
+                  child: Text(
+                    target == null ? 'Level tertinggi tercapai (${lv.nama})' : 'Progress ke Level ${lv.no + 1} (${lv.berikut})',
+                    style: const TextStyle(fontSize: 12, color: kMuted),
+                  ),
+                ),
+                Text(
+                  target == null ? '${kgText(v)} kg' : '${kgText(v)} / ${target.toStringAsFixed(0)} kg',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                ),
+              ]),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: target == null ? 1.0 : (v / target).clamp(0.0, 1.0).toDouble(),
+                  minHeight: 10,
+                  color: kGreen,
+                  backgroundColor: kField,
+                ),
+              ),
+            ]);
+          },
+        ),
       ]),
     );
 
     final dampak = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SectionHead('Dampak Nyata Anda', action: 'Akumulasi'),
-      Row(children: [
-        _stat(Icons.recycling, '142.5', 'kg Terdaur', '+14kg bln ini', kMint),
-        const SizedBox(width: 10),
-        _stat(Icons.eco_outlined, '58.2', 'kg CO₂ Dicegah', 'Setara 24L BBM', kMint),
-        const SizedBox(width: 10),
-        _stat(Icons.park_outlined, '7', 'Pohon Selamat', 'Kardus & Kertas', kPeach),
-      ]),
+      ListenableBuilder(
+        listenable: Listenable.merge([kgTotal, kgBulanIni]),
+        builder: (_, __) {
+          final t = kgTotal.value;
+          final co2 = t * 0.4084; // angka awal sama dengan desain (142.5 kg = 58.2 kg CO₂)
+          return Row(children: [
+            _stat(Icons.recycling, kgText(t), 'kg Terdaur', '+${kgRingkas(kgBulanIni.value)}kg bln ini', kMint),
+            const SizedBox(width: 10),
+            _stat(Icons.eco_outlined, co2.toStringAsFixed(1), 'kg CO₂ Dicegah', 'Setara ${(co2 * 0.4124).round()}L BBM', kMint),
+            const SizedBox(width: 10),
+            _stat(Icons.park_outlined, '${(t / 20).floor()}', 'Pohon Selamat', 'Kardus & Kertas', kPeach),
+          ]);
+        },
+      ),
     ]);
 
     final dompetKartu = Container(

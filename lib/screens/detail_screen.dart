@@ -1,21 +1,22 @@
 import 'package:flutter/material.dart';
+import '../aksi.dart';
 import '../data.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// UI Components: Text, Icon, Image (placeholder), RichText, CircleAvatar, Reusable Widget.
+/// UI Components: Text, Icon, Image, RichText, CircleAvatar, Reusable Widget.
 class DetailScreen extends StatelessWidget {
   final Lokasi lokasi;
   const DetailScreen({super.key, required this.lokasi});
 
-  Widget _judul(IconData i, String t, {String? aksi}) => Padding(
+  Widget _judul(IconData i, String t, {String? ket}) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Row(children: [
           CircleAvatar(radius: 16, backgroundColor: kMint, child: Icon(i, size: 18, color: kGreen)),
           const SizedBox(width: 10),
           Expanded(child: Text(t, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
-          if (aksi != null) Text(aksi, style: const TextStyle(color: kMuted, fontSize: 12)),
+          if (ket != null) Text(ket, style: const TextStyle(color: kMuted, fontSize: 12)),
         ]),
       );
 
@@ -25,10 +26,12 @@ class DetailScreen extends StatelessWidget {
         child: Row(children: [
           Icon(i, color: kGreen),
           const SizedBox(width: 10),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(n, style: const TextStyle(fontWeight: FontWeight.bold)),
-            Text(s, style: const TextStyle(color: kMuted, fontSize: 12)),
-          ])),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(n, style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(s, style: const TextStyle(color: kMuted, fontSize: 12)),
+            ]),
+          ),
           Text(h, style: const TextStyle(fontWeight: FontWeight.bold, color: kGreen)),
         ]),
       );
@@ -40,10 +43,12 @@ class DetailScreen extends StatelessWidget {
         child: Row(children: [
           IconBox(i, size: 40),
           const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(n, style: const TextStyle(fontWeight: FontWeight.bold)),
-            Text(s, style: const TextStyle(color: kMuted, fontSize: 12)),
-          ])),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(n, style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(s, style: const TextStyle(color: kMuted, fontSize: 12)),
+            ]),
+          ),
         ]),
       );
 
@@ -55,15 +60,13 @@ class DetailScreen extends StatelessWidget {
           Row(children: [
             CircleAvatar(radius: 18, child: Text(n[0])),
             const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(n, style: const TextStyle(fontWeight: FontWeight.bold)),
-              Text(s, style: const TextStyle(color: kMuted, fontSize: 12)),
-            ])),
-            const Icon(Icons.star, size: 16, color: Colors.amber),
-            const Icon(Icons.star, size: 16, color: Colors.amber),
-            const Icon(Icons.star, size: 16, color: Colors.amber),
-            const Icon(Icons.star, size: 16, color: Colors.amber),
-            const Icon(Icons.star, size: 16, color: Colors.amber),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(n, style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(s, style: const TextStyle(color: kMuted, fontSize: 12)),
+              ]),
+            ),
+            for (var k = 0; k < 5; k++) const Icon(Icons.star, size: 16, color: Colors.amber),
           ]),
           const SizedBox(height: 8),
           Text('"$isi"', style: const TextStyle(fontStyle: FontStyle.italic)),
@@ -73,6 +76,7 @@ class DetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = lokasi;
+
     final foto = Stack(children: [
       FotoBox(l.foto, height: 220, radius: 20),
       Positioned(left: 12, bottom: 12, child: Pill('${l.km} km dari lokasimu', bg: Colors.white, fg: kInk, icon: Icons.place_outlined)),
@@ -86,24 +90,30 @@ class DetailScreen extends StatelessWidget {
           const Pill('Buka Sekarang', icon: Icons.circle),
         ]),
         const SizedBox(height: 8),
-        Row(children: [const Icon(Icons.place_outlined, size: 18, color: kMuted), const SizedBox(width: 6), Expanded(child: Text('${l.alamat}, RW 05', style: const TextStyle(color: kMuted)))]),
+        Row(children: [
+          const Icon(Icons.place_outlined, size: 18, color: kMuted),
+          const SizedBox(width: 6),
+          Expanded(child: Text('${l.alamat}, RW 05', style: const TextStyle(color: kMuted))),
+        ]),
         const SizedBox(height: 10),
         Row(children: [
           Pill('${l.rating} (${l.ulasan} Ulasan)', bg: kPeach, fg: const Color(0xFF7A4100), icon: Icons.star),
           const SizedBox(width: 12),
           const Icon(Icons.schedule, size: 18),
           const SizedBox(width: 4),
-          RichText(text: const TextSpan(style: TextStyle(color: kInk), children: [
-            TextSpan(text: 'Tutup '),
-            TextSpan(text: '15:00 WIB', style: TextStyle(fontWeight: FontWeight.bold)),
-          ])),
+          RichText(
+            text: const TextSpan(style: TextStyle(color: kInk), children: [
+              TextSpan(text: 'Tutup '),
+              TextSpan(text: '15:00 WIB', style: TextStyle(fontWeight: FontWeight.bold)),
+            ]),
+          ),
         ]),
       ]),
     );
 
     final tarif = Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _judul(Icons.recycling, 'Menerima & Tarif Setor', aksi: 'Per kilogram'),
+        _judul(Icons.recycling, 'Menerima & Tarif Setor', ket: 'Per kilogram'),
         _tarif('Plastik', 'Botol & Cup', 'Rp 3.500', Icons.local_drink_outlined),
         const SizedBox(height: 8),
         _tarif('Kertas', 'HVS & Koran', 'Rp 2.000', Icons.description_outlined),
@@ -120,11 +130,21 @@ class DetailScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: kField, borderRadius: BorderRadius.circular(12)),
-          child: const Row(children: [Icon(Icons.circle, size: 10, color: kGreen), SizedBox(width: 8), Expanded(child: Text('Senin - Jumat')), Text('08:00 - 15:00 WIB', style: TextStyle(fontWeight: FontWeight.bold))]),
+          child: const Row(children: [
+            Icon(Icons.circle, size: 10, color: kGreen),
+            SizedBox(width: 8),
+            Expanded(child: Text('Senin - Jumat')),
+            Text('08:00 - 15:00 WIB', style: TextStyle(fontWeight: FontWeight.bold)),
+          ]),
         ),
         const Padding(
           padding: EdgeInsets.all(12),
-          child: Row(children: [Icon(Icons.circle, size: 10, color: kMuted), SizedBox(width: 8), Expanded(child: Text('Sabtu - Minggu')), Text('Tutup', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold))]),
+          child: Row(children: [
+            Icon(Icons.circle, size: 10, color: kMuted),
+            SizedBox(width: 8),
+            Expanded(child: Text('Sabtu - Minggu')),
+            Text('Tutup', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+          ]),
         ),
       ]),
     );
@@ -154,7 +174,7 @@ class DetailScreen extends StatelessWidget {
 
     final ulasan = Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _judul(Icons.rate_review_outlined, 'Ulasan Nasabah', aksi: 'Lihat Semua'),
+        _judul(Icons.rate_review_outlined, 'Ulasan Nasabah', ket: 'Lihat Semua'),
         _ulasan('Siti Rahmawati', 'Nasabah Aktif • 2 hari lalu', 'Pelayanan sangat cepat dan ramah! Timbangan sangat jelas bisa kita pantau sendiri.'),
         _ulasan('Bambang Haryanto', 'Warga RT 03 • 1 minggu lalu', 'Lokasi bersih, jalan masuk mudah untuk motor berkeranjang.'),
       ]),
@@ -179,8 +199,16 @@ class DetailScreen extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 600),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                FilledButton.icon(onPressed: () {}, icon: const Icon(Icons.recycling), label: const Text('SETOR SAMPAH DI SINI SEKARANG')),
-                TextButton.icon(onPressed: () {}, icon: const Icon(Icons.directions, size: 18), label: const Text('BUKA RUTE DI GOOGLE MAPS')),
+                FilledButton.icon(
+                  onPressed: () => setorSampah(context, l),
+                  icon: const Icon(Icons.recycling),
+                  label: const Text('SETOR SAMPAH DI SINI SEKARANG'),
+                ),
+                TextButton.icon(
+                  onPressed: () => bukaRute(context, l),
+                  icon: const Icon(Icons.directions, size: 18),
+                  label: const Text('BUKA RUTE DI GOOGLE MAPS'),
+                ),
               ]),
             ),
           ),

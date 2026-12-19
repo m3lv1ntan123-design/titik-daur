@@ -27,6 +27,9 @@ class TitikDaurApp extends StatelessWidget {
 class Shell extends StatelessWidget {
   const Shell({super.key});
 
+  // GlobalKey: halaman tidak dibangun ulang (state tidak hilang) saat layout HP/laptop berganti.
+  static final GlobalKey _kunciHalaman = GlobalKey(debugLabel: 'halaman');
+
   static const _titles = ['Beranda', 'Peta', 'Pesanan', 'Profil'];
   static const _icons = [Icons.eco_outlined, Icons.map_outlined, Icons.receipt_long_outlined, Icons.person_outline];
   static const _pages = [HomeScreen(), PetaScreen(), PesananScreen(), ProfilScreen()];
@@ -61,38 +64,48 @@ class Shell extends StatelessWidget {
     return ValueListenableBuilder<int>(
       valueListenable: navIndex,
       builder: (context, i, _) => LayoutBuilder(builder: (context, c) {
-        final body = IndexedStack(index: i, children: _pages);
-        if (c.maxWidth >= kWide) {
-          return Scaffold(
-            appBar: _bar(context, i),
-            body: Row(children: [
+        final wide = c.maxWidth >= kWide;
+        return Scaffold(
+          appBar: _bar(context, i),
+          body: Row(children: [
+            if (wide)
               NavigationRail(
                 extended: c.maxWidth >= 1100,
                 selectedIndex: i,
                 onDestinationSelected: (v) => navIndex.value = v,
                 leading: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: FloatingActionButton(backgroundColor: kGreen, foregroundColor: Colors.white, onPressed: () => _lapor(context), child: const Icon(Icons.add)),
+                  child: FloatingActionButton(
+                    backgroundColor: kGreen,
+                    foregroundColor: Colors.white,
+                    onPressed: () => _lapor(context),
+                    child: const Icon(Icons.add),
+                  ),
                 ),
                 destinations: [for (var k = 0; k < 4; k++) NavigationRailDestination(icon: Icon(_icons[k]), label: Text(_titles[k]))],
               ),
-              Expanded(child: body),
-            ]),
-          );
-        }
-        return Scaffold(
-          appBar: _bar(context, i),
-          body: body,
-          floatingActionButton: FloatingActionButton(backgroundColor: kGreen, foregroundColor: Colors.white, shape: const CircleBorder(), onPressed: () => _lapor(context), child: const Icon(Icons.add, size: 30)),
+            Expanded(child: IndexedStack(key: _kunciHalaman, index: i, children: _pages)),
+          ]),
+          floatingActionButton: wide
+              ? null
+              : FloatingActionButton(
+                  backgroundColor: kGreen,
+                  foregroundColor: Colors.white,
+                  shape: const CircleBorder(),
+                  onPressed: () => _lapor(context),
+                  child: const Icon(Icons.add, size: 30),
+                ),
           floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-          bottomNavigationBar: BottomAppBar(
-            color: Colors.white,
-            shape: const CircularNotchedRectangle(),
-            notchMargin: 6,
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-              _item(0, i), _item(1, i), const SizedBox(width: 48), _item(2, i), _item(3, i),
-            ]),
-          ),
+          bottomNavigationBar: wide
+              ? null
+              : BottomAppBar(
+                  color: Colors.white,
+                  shape: const CircularNotchedRectangle(),
+                  notchMargin: 6,
+                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+                    _item(0, i), _item(1, i), const SizedBox(width: 48), _item(2, i), _item(3, i),
+                  ]),
+                ),
         );
       }),
     );

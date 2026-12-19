@@ -3,7 +3,7 @@ import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// Layout dasar + multi-child: Row, Column, Container, Padding, SizedBox, Expanded.
+/// Pesan Penjemputan bertahap (wizard): 1 Pilih Sampah, 2 Alamat & Waktu, 3 Konfirmasi.
 class _Item {
   final String nama, ket, unit;
   final int harga;
@@ -12,6 +12,12 @@ class _Item {
   _Item(this.nama, this.ket, this.harga, this.qty, this.unit, this.icon);
 }
 
+List<_Item> _defaultItems() => [
+      _Item('Botol Plastik PET & Gelas', 'Rp 3.500 / kg • Bersih & kering', 3500, 8, 'kg', Icons.local_drink_outlined),
+      _Item('Kardus & Kertas Bekas', 'Rp 2.500 / kg • Terlipat rapi', 2500, 15, 'kg', Icons.inventory_2_outlined),
+      _Item('Minyak Jelantah', 'Rp 7.000 / liter • Jeriken tertutup', 7000, 5, 'liter', Icons.oil_barrel_outlined),
+    ];
+
 class PesananScreen extends StatefulWidget {
   const PesananScreen({super.key});
   @override
@@ -19,11 +25,7 @@ class PesananScreen extends StatefulWidget {
 }
 
 class _PesananScreenState extends State<PesananScreen> {
-  final _items = [
-    _Item('Botol Plastik PET & Gelas', 'Rp 3.500 / kg • Bersih & kering', 3500, 8, 'kg', Icons.local_drink_outlined),
-    _Item('Kardus & Kertas Bekas', 'Rp 2.500 / kg • Terlipat rapi', 2500, 15, 'kg', Icons.inventory_2_outlined),
-    _Item('Minyak Jelantah', 'Rp 7.000 / liter • Jeriken tertutup', 7000, 5, 'liter', Icons.oil_barrel_outlined),
-  ];
+  static const _stepNama = ['Pilih Sampah', 'Alamat & Waktu', 'Konfirmasi'];
 
   static const _kategoriLain = [
     ('Kaca & Botol Kaca', 'Rp 1.500 / kg • Utuh, tanpa tutup', 1500, 'kg', Icons.wine_bar_outlined),
@@ -31,16 +33,95 @@ class _PesananScreenState extends State<PesananScreen> {
     ('E-Waste Kecil', 'Rp 4.000 / kg • Kabel, charger, HP lama', 4000, 'kg', Icons.devices_other),
   ];
 
-  static const _hariLabel = ['Hari Ini 24 Okt', 'Besok 25 Okt', 'Lusa 26 Okt'];
-  static const _slotLabel = ['Pagi 09:00 - 11:00', 'Siang 13:00 - 15:00', 'Sore 16:00 - 18:00'];
+  // nama, jam, sisa slot, ikon, jam selesai (untuk cek slot yang sudah lewat)
+  static const _slots = [
+    ('Pagi Hari', '09:00 - 11:00 WIB', 'Sisa 2 Slot', Icons.wb_twilight, 11),
+    ('Siang Hari', '13:00 - 15:00 WIB', 'Sisa 3 Slot', Icons.wb_sunny_outlined, 15),
+    ('Sore Hari', '16:00 - 18:00 WIB', 'Sisa 5 Slot', Icons.wb_twilight, 18),
+  ];
+  static const _bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  static const _hariNama = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
-  int _hari = 0, _slot = 1;
+  List<_Item> _items = _defaultItems();
+  int _step = 0;
+  bool _selesai = false;
+  String _kode = '';
+  late DateTime _tanggal;
+  int _slot = 1;
   String _label = 'Rumah Utama';
   String _alamat = 'Jl. Tebet Timur Dalam VII No. 14, RT 04 / RW 08, Tebet, Jakarta Selatan';
   String _catatan = 'Taruh di depan pagar samping pot bunga';
 
+  @override
+  void initState() {
+    super.initState();
+    _tanggal = _hariIni;
+    _pastikanSlot();
+  }
+
+  DateTime get _hariIni => DateUtils.dateOnly(DateTime.now());
   int get _total => _items.fold(0, (s, e) => s + e.harga * e.qty);
   String _rp(int v) => 'Rp ${v.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.')}';
+  String _tgl(DateTime d) => '${_hariNama[d.weekday - 1]}, ${d.day} ${_bulan[d.month - 1]} ${d.year}';
+  String _singkat(DateTime d) => '${d.day} ${_bulan[d.month - 1]}';
+
+  void _info(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+
+  bool _lewat(int i) => DateUtils.isSameDay(_tanggal, _hariIni) && DateTime.now().hour >= _slots[i].$5;
+
+  void _pastikanSlot() {
+    if (!_lewat(_slot)) return;
+    for (var i = 0; i < _slots.length; i++) {
+      if (!_lewat(i)) {
+        _slot = i;
+        return;
+      }
+    }
+    _tanggal = _hariIni.add(const Duration(days: 1));
+    _slot = 0;
+  }
+
+  void _lanjut() {
+    if (_step == 0) {
+      if (_items.isEmpty) return _info('Pilih minimal satu jenis sampah');
+      setState(() => _step = 1);
+    } else if (_step == 1) {
+      if (_alamat.trim().isEmpty) return _info('Alamat penjemputan wajib diisi');
+      if (_lewat(_slot)) return _info('Slot waktu sudah lewat, pilih slot lain');
+      setState(() => _step = 2);
+    } else {
+      setState(() {
+        _kode = 'TD-${(DateTime.now().millisecondsSinceEpoch % 90000 + 10000)}';
+        _selesai = true;
+      });
+    }
+  }
+
+  void _pesanBaru() => setState(() {
+        _items = _defaultItems();
+        _step = 0;
+        _selesai = false;
+        _tanggal = _hariIni;
+        _slot = 1;
+        _pastikanSlot();
+      });
+
+  Future<void> _pilihTanggal() async {
+    final p = await showDatePicker(
+      context: context,
+      initialDate: _tanggal,
+      firstDate: _hariIni,
+      lastDate: _hariIni.add(const Duration(days: 30)),
+      helpText: 'Pilih tanggal penjemputan',
+      cancelText: 'Batal',
+      confirmText: 'Pilih',
+    );
+    if (p == null) return;
+    setState(() {
+      _tanggal = DateUtils.dateOnly(p);
+      _pastikanSlot();
+    });
+  }
 
   void _ubahAlamat() {
     var label = _label;
@@ -120,28 +201,47 @@ class _PesananScreenState extends State<PesananScreen> {
     );
   }
 
-  Widget _stepItem(int n, String t, bool on) => Expanded(
+  // ---------- Stepper ----------
+  Widget _stepItem(int i) {
+    final selesai = i < _step;
+    final aktif = i <= _step;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: selesai ? () => setState(() => _step = i) : null,
         child: Row(children: [
           CircleAvatar(
             radius: 12,
-            backgroundColor: on ? kGreen : kField,
-            child: Text('$n', style: TextStyle(color: on ? Colors.white : kInk, fontSize: 12)),
+            backgroundColor: aktif ? kGreen : kField,
+            child: selesai
+                ? const Icon(Icons.check, size: 14, color: Colors.white)
+                : Text('${i + 1}', style: TextStyle(color: aktif ? Colors.white : kInk, fontSize: 12)),
           ),
           const SizedBox(width: 6),
           Flexible(
-            child: Text(t, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: on ? FontWeight.bold : FontWeight.normal, color: on ? kInk : kMuted, fontSize: 12)),
+            child: Text(
+              _stepNama[i],
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontWeight: i == _step ? FontWeight.bold : FontWeight.normal, color: aktif ? kInk : kMuted, fontSize: 12),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _stepper() => Panel(
+        child: Column(children: [
+          Row(children: [for (var i = 0; i < 3; i++) _stepItem(i)]),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(value: (_step + 1) / 3, minHeight: 6, color: kGreen, backgroundColor: kField),
           ),
         ]),
       );
 
-  Widget _stepper() => Panel(
-        child: Column(children: [
-          Row(children: [_stepItem(1, 'Pilih Sampah', true), _stepItem(2, 'Alamat & Waktu', true), _stepItem(3, 'Konfirmasi', false)]),
-          const SizedBox(height: 10),
-          ClipRRect(borderRadius: BorderRadius.circular(6), child: const LinearProgressIndicator(value: .66, minHeight: 6, color: kGreen, backgroundColor: kField)),
-        ]),
-      );
-
+  // ---------- Komponen bersama ----------
   Widget _barang(_Item e) => Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(12),
@@ -167,10 +267,7 @@ class _PesananScreenState extends State<PesananScreen> {
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 IconButton(onPressed: () => setState(() { if (e.qty > 1) e.qty--; }), icon: const Icon(Icons.remove, size: 18)),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Text('${e.qty} ${e.unit}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                ),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text('${e.qty} ${e.unit}', style: const TextStyle(fontWeight: FontWeight.bold))),
                 IconButton(
                   style: IconButton.styleFrom(backgroundColor: kGreen, foregroundColor: Colors.white),
                   onPressed: () => setState(() => e.qty++),
@@ -182,59 +279,7 @@ class _PesananScreenState extends State<PesananScreen> {
         ]),
       );
 
-  Widget _hariChip(int i, String a, String b) => Expanded(
-        child: GestureDetector(
-          onTap: () => setState(() => _hari = i),
-          child: Container(
-            margin: EdgeInsets.only(right: i < 2 ? 8 : 0),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(color: _hari == i ? kGreen : kField, borderRadius: BorderRadius.circular(14)),
-            child: Column(children: [
-              Text(a, style: TextStyle(fontSize: 12, color: _hari == i ? Colors.white70 : kMuted)),
-              Text(b, style: TextStyle(fontWeight: FontWeight.bold, color: _hari == i ? Colors.white : kInk)),
-            ]),
-          ),
-        ),
-      );
-
-  Widget _slotTile(int i, String nama, String jam, String sisa, IconData ic) {
-    final on = _slot == i;
-    return GestureDetector(
-      onTap: () => setState(() => _slot = i),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: on ? kGreen : kField, borderRadius: BorderRadius.circular(14)),
-        child: Row(children: [
-          Icon(ic, color: on ? Colors.white : kMuted),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(nama, style: TextStyle(fontWeight: FontWeight.bold, color: on ? Colors.white : kInk)),
-              Text(jam, style: TextStyle(fontSize: 12, color: on ? Colors.white70 : kMuted)),
-            ]),
-          ),
-          if (on) const Pill('Dipilih', bg: Colors.white24, fg: Colors.white, icon: Icons.check) else Pill(sisa, bg: kMint),
-        ]),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final kg = _items.where((e) => e.unit == 'kg').fold(0, (s, e) => s + e.qty);
-    final lt = _items.where((e) => e.unit == 'liter').fold(0, (s, e) => s + e.qty);
-
-    final kiri = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const SectionHead('Jenis Sampah & Estimasi'),
-      const Text('Tentukan taksiran berat sampah untuk penjemputan mitra', style: TextStyle(color: kMuted)),
-      gap,
-      for (final e in _items) _barang(e),
-      OutlinedButton.icon(onPressed: _tambahKategori, icon: const Icon(Icons.add_circle_outline), label: const Text('Tambah Kategori Lain (Kaca, Logam, E-Waste)')),
-    ]);
-
-    final kanan = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Panel(
+  Widget _hasilCard() => Panel(
         color: kMint,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
@@ -251,10 +296,9 @@ class _PesananScreenState extends State<PesananScreen> {
           const SizedBox(height: 6),
           const Text('Berat final akan ditimbang ulang di tempat oleh timbangan digital mitra.', style: TextStyle(fontSize: 12)),
         ]),
-      ),
-      gap,
-      SectionHead('Lokasi Penjemputan', action: 'Lihat Peta', onAction: () => navIndex.value = 1),
-      Panel(
+      );
+
+  Widget _lokasiPanel({bool ringkas = false}) => Panel(
         child: Column(children: [
           Row(children: [
             const IconBox(Icons.place, size: 40),
@@ -265,12 +309,12 @@ class _PesananScreenState extends State<PesananScreen> {
                 Text(_alamat, style: const TextStyle(color: kMuted, fontSize: 13)),
               ]),
             ),
-            TextButton(onPressed: _ubahAlamat, child: const Text('Ubah', style: TextStyle(color: kGreen, fontWeight: FontWeight.bold))),
+            TextButton(onPressed: ringkas ? () => setState(() => _step = 1) : _ubahAlamat, child: const Text('Ubah', style: TextStyle(color: kGreen, fontWeight: FontWeight.bold))),
           ]),
           const SizedBox(height: 10),
           InkWell(
             borderRadius: BorderRadius.circular(12),
-            onTap: _ubahAlamat,
+            onTap: ringkas ? null : _ubahAlamat,
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.all(10),
@@ -283,14 +327,119 @@ class _PesananScreenState extends State<PesananScreen> {
             ),
           ),
         ]),
+      );
+
+  Widget _hariChip(int offset, String a) {
+    final d = _hariIni.add(Duration(days: offset));
+    final on = DateUtils.isSameDay(_tanggal, d);
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() {
+          _tanggal = d;
+          _pastikanSlot();
+        }),
+        child: Container(
+          margin: EdgeInsets.only(right: offset < 2 ? 8 : 0),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(color: on ? kGreen : kField, borderRadius: BorderRadius.circular(14)),
+          child: Column(children: [
+            Text(a, style: TextStyle(fontSize: 12, color: on ? Colors.white70 : kMuted)),
+            Text(_singkat(d), style: TextStyle(fontWeight: FontWeight.bold, color: on ? Colors.white : kInk)),
+          ]),
+        ),
       ),
+    );
+  }
+
+  Widget _slotTile(int i) {
+    final s = _slots[i];
+    final on = _slot == i;
+    final lewat = _lewat(i);
+    return Opacity(
+      opacity: lewat ? .5 : 1,
+      child: GestureDetector(
+        onTap: lewat ? null : () => setState(() => _slot = i),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: on && !lewat ? kGreen : kField, borderRadius: BorderRadius.circular(14)),
+          child: Row(children: [
+            Icon(s.$4, color: on && !lewat ? Colors.white : kMuted),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(s.$1, style: TextStyle(fontWeight: FontWeight.bold, color: on && !lewat ? Colors.white : kInk)),
+                Text(s.$2, style: TextStyle(fontSize: 12, color: on && !lewat ? Colors.white70 : kMuted)),
+              ]),
+            ),
+            if (lewat)
+              const Pill('Sudah lewat', bg: Colors.black12, fg: kMuted)
+            else if (on)
+              const Pill('Dipilih', bg: Colors.white24, fg: Colors.white, icon: Icons.check)
+            else
+              Pill(s.$3, bg: kMint),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  // ---------- Isi tiap tahap ----------
+  Widget _tahap1(bool wide) {
+    final kiri = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SectionHead('Jenis Sampah & Estimasi'),
+      const Text('Tentukan taksiran berat sampah untuk penjemputan mitra', style: TextStyle(color: kMuted)),
       gap,
+      if (_items.isEmpty) const Panel(child: Center(child: Padding(padding: EdgeInsets.all(12), child: Text('Belum ada sampah dipilih')))),
+      for (final e in _items) _barang(e),
+      OutlinedButton.icon(onPressed: _tambahKategori, icon: const Icon(Icons.add_circle_outline), label: const Text('Tambah Kategori Lain (Kaca, Logam, E-Waste)')),
+    ]);
+    final kanan = Column(children: [
+      _hasilCard(),
+      gap,
+      const Panel(
+        color: kField,
+        child: Row(children: [
+          Icon(Icons.lightbulb_outline, color: kGreen),
+          SizedBox(width: 12),
+          Expanded(child: Text('Tips: pilah dan bersihkan sampah sebelum dijemput supaya harga setornya lebih tinggi.', style: TextStyle(fontSize: 13))),
+        ]),
+      ),
+    ]);
+    return Cols(wide: wide, left: kiri, right: kanan, lf: 1, rf: 1);
+  }
+
+  Widget _tahap2(bool wide) {
+    final kiri = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SectionHead('Lokasi Penjemputan', action: 'Lihat Peta', onAction: () => navIndex.value = 1),
+      _lokasiPanel(),
+    ]);
+    final kanan = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SectionHead('Jadwal Penjemputan', action: 'Pilih slot luang Anda'),
-      Row(children: [_hariChip(0, 'Hari Ini', '24 Okt'), _hariChip(1, 'Besok', '25 Okt'), _hariChip(2, 'Lusa', '26 Okt')]),
+      Row(children: [_hariChip(0, 'Hari Ini'), _hariChip(1, 'Besok'), _hariChip(2, 'Lusa')]),
       const SizedBox(height: 10),
-      _slotTile(0, 'Pagi Hari', '09:00 - 11:00 WIB', 'Sisa 2 Slot', Icons.wb_twilight),
-      _slotTile(1, 'Siang Hari', '13:00 - 15:00 WIB', 'Sisa 3 Slot', Icons.wb_sunny_outlined),
-      _slotTile(2, 'Sore Hari', '16:00 - 18:00 WIB', 'Sisa 5 Slot', Icons.wb_twilight),
+      InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: _pilihTanggal,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: kGreen.withAlpha(90))),
+          child: Row(children: [
+            const Icon(Icons.calendar_month, color: kGreen),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Tanggal penjemputan', style: TextStyle(color: kMuted, fontSize: 12)),
+                Text(_tgl(_tanggal), style: const TextStyle(fontWeight: FontWeight.bold)),
+              ]),
+            ),
+            const Text('Pilih tanggal lain', style: TextStyle(color: kGreen, fontWeight: FontWeight.bold, fontSize: 12)),
+            const Icon(Icons.chevron_right, color: kGreen),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 10),
+      for (var i = 0; i < _slots.length; i++) _slotTile(i),
       const Panel(
         color: kField,
         child: Row(children: [
@@ -300,10 +449,147 @@ class _PesananScreenState extends State<PesananScreen> {
         ]),
       ),
     ]);
+    return Cols(wide: wide, left: kiri, right: kanan, lf: 1, rf: 1);
+  }
 
+  Widget _tahap3(bool wide) {
+    final kiri = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SectionHead('Ringkasan Sampah', action: 'Ubah', onAction: () => setState(() => _step = 0)),
+      Panel(
+        child: Column(children: [
+          for (final e in _items)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(children: [
+                IconBox(e.icon, size: 40),
+                const SizedBox(width: 12),
+                Expanded(child: Text(e.nama, style: const TextStyle(fontWeight: FontWeight.w600))),
+                Text('${e.qty} ${e.unit}', style: const TextStyle(color: kMuted)),
+                const SizedBox(width: 12),
+                Text(_rp(e.harga * e.qty), style: const TextStyle(fontWeight: FontWeight.bold)),
+              ]),
+            ),
+          const Divider(),
+          Row(children: [
+            const Expanded(child: Text('Total estimasi', style: TextStyle(fontWeight: FontWeight.bold))),
+            Text(_rp(_total), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: kGreen)),
+          ]),
+        ]),
+      ),
+      gap,
+      _hasilCard(),
+    ]);
+    final kanan = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SectionHead('Lokasi Penjemputan'),
+      _lokasiPanel(ringkas: true),
+      gap,
+      SectionHead('Jadwal Penjemputan', action: 'Ubah', onAction: () => setState(() => _step = 1)),
+      Panel(
+        child: Column(children: [
+          Row(children: [
+            const Icon(Icons.calendar_month, color: kGreen),
+            const SizedBox(width: 12),
+            Expanded(child: Text(_tgl(_tanggal), style: const TextStyle(fontWeight: FontWeight.bold))),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            Icon(_slots[_slot].$4, color: kGreen),
+            const SizedBox(width: 12),
+            Expanded(child: Text('${_slots[_slot].$1}, ${_slots[_slot].$2}')),
+          ]),
+        ]),
+      ),
+      gap,
+      const Panel(
+        color: kField,
+        child: Row(children: [
+          Icon(Icons.account_balance_wallet_outlined, color: kGreen),
+          SizedBox(width: 12),
+          Expanded(child: Text('Hasil penjualan masuk ke Dompet Hijau setelah sampah ditimbang oleh mitra.', style: TextStyle(fontSize: 13))),
+        ]),
+      ),
+    ]);
+    return Cols(wide: wide, left: kiri, right: kanan, lf: 1, rf: 1);
+  }
+
+  Widget _sukses() => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Panel(
+            padding: const EdgeInsets.all(28),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const CircleAvatar(radius: 36, backgroundColor: kMint, child: Icon(Icons.check_circle, size: 48, color: kGreen)),
+              const SizedBox(height: 16),
+              const Text('Pesanan Terkirim!', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              Pill('Kode pesanan $_kode', bg: kField, fg: kInk, icon: Icons.confirmation_number_outlined),
+              const SizedBox(height: 16),
+              Text(
+                'Mitra Titik Daur akan menjemput pada ${_tgl(_tanggal)}, ${_slots[_slot].$2}, di $_label.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: kMuted),
+              ),
+              const SizedBox(height: 8),
+              Text('Estimasi diterima ${_rp(_total)}', style: const TextStyle(fontWeight: FontWeight.bold, color: kGreen)),
+              const SizedBox(height: 24),
+              FilledButton(onPressed: () => navIndex.value = 0, child: const Text('Kembali ke Beranda')),
+              const SizedBox(height: 10),
+              OutlinedButton(onPressed: _pesanBaru, child: const Text('Buat Pesanan Baru')),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _barBawah() {
+    final kg = _items.where((e) => e.unit == 'kg').fold(0, (s, e) => s + e.qty);
+    final lt = _items.where((e) => e.unit == 'liter').fold(0, (s, e) => s + e.qty);
+    final label = ['Lanjut: Alamat & Waktu', 'Lanjut: Konfirmasi', 'Konfirmasi Pesanan'][_step];
+    return Container(
+      color: Colors.white,
+      padding: EdgeInsets.fromLTRB(16, 10, 16, MediaQuery.of(context).size.width < kWide ? 36 : 10),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: Row(children: [
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_step == 0 ? 'Total Muatan' : 'Estimasi', style: const TextStyle(color: kMuted, fontSize: 12)),
+              Text(
+                _step == 0 ? '$kg kg${lt > 0 ? '  +$lt L' : ''}' : _rp(_total),
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+              ),
+            ]),
+            const SizedBox(width: 16),
+            if (_step > 0) ...[
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(110, 52)),
+                onPressed: () => setState(() => _step--),
+                child: const Text('Kembali'),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: FilledButton(
+                onPressed: (_step == 0 && _items.isEmpty) ? null : _lanjut,
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text(label),
+                  const SizedBox(width: 8),
+                  Icon(_step == 2 ? Icons.check : Icons.arrow_forward, size: 20),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Column(children: [
       Expanded(
         child: AdaptivePage(
+          key: ValueKey('$_step$_selesai'), // ganti tahap = scroll kembali ke atas
           builder: (wide) => Column(children: [
             const Row(children: [
               Icon(Icons.local_shipping_outlined, color: kGreen),
@@ -312,43 +598,17 @@ class _PesananScreenState extends State<PesananScreen> {
               Pill('Pickup Kilat'),
             ]),
             gap,
-            _stepper(),
-            gap,
-            Cols(wide: wide, left: kiri, right: kanan, lf: 1, rf: 1),
+            if (_selesai)
+              _sukses()
+            else ...[
+              _stepper(),
+              gap,
+              if (_step == 0) _tahap1(wide) else if (_step == 1) _tahap2(wide) else _tahap3(wide),
+            ],
           ]),
         ),
       ),
-      Container(
-        color: Colors.white,
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1200),
-            child: Row(children: [
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Total Muatan', style: TextStyle(color: kMuted, fontSize: 12)),
-                Text('$kg kg${lt > 0 ? '  +$lt L' : ''}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-              ]),
-              const SizedBox(width: 16),
-              Expanded(
-                child: FilledButton(
-                  onPressed: _items.isEmpty
-                      ? null
-                      : () => ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Mitra dipanggil! ${_hariLabel[_hari]}, ${_slotLabel[_slot]} ke $_label')),
-                          ),
-                  child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Text('Panggil Mitra Titik Daur'),
-                    SizedBox(width: 8),
-                    Icon(Icons.arrow_forward, size: 20),
-                  ]),
-                ),
-              ),
-            ]),
-          ),
-        ),
-      ),
+      if (!_selesai) _barBawah(),
     ]);
   }
 }

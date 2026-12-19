@@ -16,6 +16,27 @@ final riwayat = ValueNotifier<List<(String, String, int)>>([
   ('Tarik Saldo ke GoPay', '0812-3456-7890', -100000),
 ]);
 
+/// Statistik daur ulang (bertambah saat setor sampah).
+final kgTabungan = ValueNotifier<double>(42.5); // Total Daur Ulang di kartu saldo (Beranda)
+final kgTotal = ValueNotifier<double>(142.5); // Total terdaur (Profil)
+final kgBulanIni = ValueNotifier<double>(14);
+
+const _levelBatas = [0.0, 50.0, 100.0, 200.0, 350.0];
+const _levelNama = ['Pemula Hijau', 'Pejuang Daur', 'Pahlawan Hijau', 'Penyelamat Bumi', 'Penjaga Bumi'];
+
+/// Level dari total kg: nomor level, nama, target kg level berikutnya (null = level tertinggi), nama level berikutnya.
+({int no, String nama, double? target, String? berikut}) infoLevel(double kg) {
+  var i = 0;
+  for (var k = 0; k < _levelBatas.length; k++) {
+    if (kg >= _levelBatas[k]) i = k;
+  }
+  final maks = i == _levelBatas.length - 1;
+  return (no: i + 1, nama: _levelNama[i], target: maks ? null : _levelBatas[i + 1], berikut: maks ? null : _levelNama[i + 1]);
+}
+
+String kgText(double v) => v.toStringAsFixed(1); // 142.5
+String kgRingkas(double v) => v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(1); // 14 atau 14.5
+
 String? _pin; // null = PIN nonaktif
 bool _notifWa = true, _notifEmail = true;
 bool get pinAktif => _pin != null;
@@ -253,12 +274,21 @@ class _SetorSheetState extends State<_SetorSheet> {
   int _kg = 5;
   int get _total => _tarif[_jenis]! * _kg;
 
-  void _konfirmasi() {
+    void _konfirmasi() {
+    final levelLama = infoLevel(kgTotal.value).no;
     saldo.value += _total;
+    kgTabungan.value += _kg;
+    kgTotal.value += _kg;
+    kgBulanIni.value += _kg;
     riwayat.value = [(widget.l.nama, 'Setor $_kg kg $_jenis', _total), ...riwayat.value];
+    final lv = infoLevel(kgTotal.value);
     final m = ScaffoldMessenger.of(context);
     Navigator.pop(context);
-    m.showSnackBar(SnackBar(content: Text('Setoran dicatat! Saldo bertambah ${rp(_total)}')));
+    m.showSnackBar(SnackBar(
+      content: Text(lv.no > levelLama
+          ? 'Selamat! Naik ke Level ${lv.no} (${lv.nama}). Saldo bertambah ${rp(_total)}'
+          : 'Setoran dicatat! Saldo bertambah ${rp(_total)}, +$_kg kg terdaur'),
+    ));
   }
 
   @override
