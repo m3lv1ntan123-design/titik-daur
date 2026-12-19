@@ -27,6 +27,9 @@ class _LoginScreenState extends State<LoginScreen> {
   /// Validasi kolom "Nomor WhatsApp atau Email".
   /// - Ada tanda @  -> dianggap email, harus berakhiran @gmail.com
   /// - Tidak ada @  -> dianggap nomor, hanya angka, 10 sampai 13 digit
+  /// Validasi kolom "Nomor WhatsApp atau Email".
+  /// - Ada tanda @  -> dianggap email, harus berakhiran @gmail.com
+  /// - Tidak ada @  -> dianggap nomor: angka saja, diawali 08, 10 sampai 13 digit
   static String? _cekKontak(String? v) {
     final t = (v ?? '').trim();
     if (t.isEmpty) return 'Wajib diisi';
@@ -38,6 +41,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final angka = t.replaceAll(RegExp(r'[\s\-]'), ''); // spasi dan tanda minus diabaikan
     if (!RegExp(r'^\d+$').hasMatch(angka)) return 'Masukkan nomor (angka saja) atau email @gmail.com';
+    if (angka.length >= 2 && !angka.startsWith('08')) return 'Nomor harus diawali 08 (contoh: 08123456789)';
     if (angka.length < 10) return 'Nomor minimal 10 digit (sekarang ${angka.length})';
     if (angka.length > 13) return 'Nomor maksimal 13 digit (sekarang ${angka.length})';
     return null;
@@ -123,7 +127,7 @@ class _LoginScreenState extends State<LoginScreen> {
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.badge_outlined),
                 hintText: '08123456789 atau nama@gmail.com',
-                helperText: 'Nomor 10 sampai 13 digit, atau email @gmail.com',
+                helperText: 'Nomor diawali 08 (10 sampai 13 digit), atau email @gmail.com',
               ),
               validator: _cekKontak,
             ),
