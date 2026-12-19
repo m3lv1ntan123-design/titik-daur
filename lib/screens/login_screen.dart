@@ -3,7 +3,7 @@ import '../main.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
-
+import '../aksi.dart';
 /// Layout dasar: Center, Container, Padding, SizedBox, Align. Plus validasi formulir.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -14,6 +14,13 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _key = GlobalKey<FormState>();
   bool _daftar = false, _hide = true;
+  final _nama = TextEditingController();
+
+  @override
+  void dispose() {
+    _nama.dispose();
+    super.dispose();
+  }
 
   /// Validasi kolom "Nomor WhatsApp atau Email".
   /// - Ada tanda @  -> dianggap email, harus berakhiran @gmail.com
@@ -37,7 +44,10 @@ class _LoginScreenState extends State<LoginScreen> {
   void _masuk() => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const Shell()));
 
   void _go() {
-    if (_key.currentState!.validate()) _masuk();
+    if (_key.currentState!.validate()) {
+      if (_daftar) namaPengguna.value = _nama.text.trim(); // nama yang diketik saat daftar jadi nama akun
+      _masuk();
+    }
   }
 
   Widget _label(String t, {String? trailing}) => Padding(
@@ -95,6 +105,7 @@ class _LoginScreenState extends State<LoginScreen> {
             if (_daftar) ...[
               _label('Nama Lengkap'),
               TextFormField(
+                controller: _nama,
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 decoration: const InputDecoration(prefixIcon: Icon(Icons.person_outline), hintText: 'Nama kamu'),
                 validator: (v) => (v == null || v.trim().length < 3) ? 'Nama minimal 3 karakter' : null,
