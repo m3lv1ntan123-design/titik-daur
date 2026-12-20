@@ -5,6 +5,8 @@ import 'screens/detail_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'screens/login_screen.dart';
+import 'package:flutter/services.dart';
+
 /// Data bersama (state sederhana tanpa database, hilang saat aplikasi di-restart).
 final saldo = ValueNotifier<int>(148500); // Saldo Tabungan (Beranda)
 final dompet = ValueNotifier<int>(385000); // Dompet Hijau (Profil)
@@ -95,6 +97,7 @@ void majuStatusPesanan(Pesanan p) {
   p.status++;
   if (p.status == 2) {
     dompet.value += p.total;
+    poinBumi.value += p.poin;
     kgTotal.value += p.kg; // hapus dua baris kgTotal / kgBulanIni ini kalau statistik kg belum kamu pasang
     kgBulanIni.value += p.kg;
     riwayat.value = [('Penjemputan Truk Titik Daur', 'Setor ${p.kg} kg • ${p.kode}', p.total), ...riwayat.value];
@@ -116,6 +119,138 @@ Pill statusPill(int s) => switch (s) {
     };
 
 void detailPesanan(BuildContext context, Pesanan p) => _sheet(context, (_) => _DetailPesananSheet(p));
+
+/// ---------- Poin Bumi & voucher ----------
+final poinBumi = ValueNotifier<int>(1250);
+
+String angka(int v) => v.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
+
+class Voucher {
+  final String nama, ket;
+  final int biaya;
+  final IconData ikon;
+  const Voucher(this.nama, this.ket, this.biaya, this.ikon);
+}
+
+const daftarVoucher = [
+  Voucher('Pulsa 10rb', 'Pulsa Rp 10.000 untuk semua operator', 500, Icons.phone_android),
+  Voucher('Token Listrik', 'Token PLN senilai Rp 20.000', 1500, Icons.bolt),
+  Voucher('Kupon Sembako', 'Potongan belanja sembako Rp 15.000', 1000, Icons.shopping_basket_outlined),
+  Voucher('Tote Bag', 'Tote bag Titik Daur, diambil di bank sampah', 800, Icons.shopping_bag_outlined),
+];
+
+class VoucherMilik {
+  final String nama, kode;
+  final int biaya;
+  final IconData ikon;
+  final DateTime waktu;
+  const VoucherMilik(this.nama, this.kode, this.biaya, this.ikon, this.waktu);
+}
+
+final voucherSaya = ValueNotifier<List<VoucherMilik>>([]);
+
+Widget _barisPoin(String a, String b, {bool tebal = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(children: [
+        Expanded(child: Text(a, style: TextStyle(color: tebal ? kInk : kMuted, fontWeight: tebal ? FontWeight.bold : FontWeight.normal))),
+        Text(b, style: TextStyle(fontWeight: tebal ? FontWeight.w800 : FontWeight.w600, color: tebal ? kGreen : kInk)),
+      ]),
+    );
+
+/// Tukar poin dengan voucher, lewat dialog konfirmasi.
+Future<void> tukarVoucher(BuildContext context, Voucher v) async {
+  final m = ScaffoldMessenger.of(context);
+  if (poinBumi.value < v.biaya) {
+    m.showSnackBar(SnackBar(content: Text('Poin belum cukup, kurang ${angka(v.biaya - poinBumi.value)} poin')));
+    return;
+  }
+  final ya = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Tukar poin?'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          IconBox(v.ikon, size: 44),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(v.nama, style: _bold),
+              Text(v.ket, style: const TextStyle(color: kMuted, fontSize: 12)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        _barisPoin('Poin kamu sekarang', '${angka(poinBumi.value)} poin'),
+        _barisPoin('Biaya voucher', '- ${angka(v.biaya)} poin'),
+        const Divider(),
+        _barisPoin('Sisa poin', '${angka(poinBumi.value - v.biaya)} poin', tebal: true),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Ya, Tukar'),
+        ),
+      ],
+    ),
+  );
+  if (ya != true || poinBumi.value < v.biaya) return;
+  poinBumi.value -= v.biaya;
+  final kode = 'VC-${DateTime.now().millisecondsSinceEpoch % 900000 + 100000}';
+  voucherSaya.value = [VoucherMilik(v.nama, kode, v.biaya, v.ikon, DateTime.now()), ...voucherSaya.value];
+  m.showSnackBar(SnackBar(
+    content: Text('${v.nama} berhasil ditukar! Kode: $kode'),
+    action: SnackBarAction(label: 'Lihat', onPressed: () => voucherSayaSheet(context)),
+  ));
+}
+
+void voucherSayaSheet(BuildContext context) {
+  if (!context.mounted) return;
+  _sheet(
+    context,
+    (_) => ValueListenableBuilder<List<VoucherMilik>>(
+      valueListenable: voucherSaya,
+      builder: (ctx, list, __) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .7),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text('Voucher Saya', style: _judul)),
+          if (list.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(28),
+              child: Center(child: Text('Belum ada voucher.\nTukar Poin Bumi kamu dengan voucher di halaman Profil.', textAlign: TextAlign.center)),
+            ),
+          Flexible(
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: list.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (_, i) {
+                final e = list[i];
+                final jam = '${e.waktu.hour.toString().padLeft(2, '0')}:${e.waktu.minute.toString().padLeft(2, '0')}';
+                return ListTile(
+                  leading: IconBox(e.ikon, size: 44),
+                  title: Text(e.nama, style: _bold),
+                  subtitle: Text('Kode ${e.kode}\nDitukar pukul $jam • -${angka(e.biaya)} poin'),
+                  isThreeLine: true,
+                  trailing: IconButton(
+                    tooltip: 'Salin kode',
+                    icon: const Icon(Icons.copy, size: 20),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: e.kode));
+                      ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Kode ${e.kode} disalin')));
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 16),
+        ]),
+      ),
+    ),
+  );
+}
 
 String? _pin; // null = PIN nonaktif
 bool _notifWa = true, _notifEmail = true;
@@ -470,6 +605,7 @@ class _SetorSheetState extends State<_SetorSheet> {
     void _konfirmasi() {
     final levelLama = infoLevel(kgTotal.value).no;
     saldo.value += _total;
+    poinBumi.value += _total ~/ 838;
     kgTabungan.value += _kg;
     kgTotal.value += _kg;
     kgBulanIni.value += _kg;

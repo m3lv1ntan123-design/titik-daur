@@ -91,40 +91,79 @@ class _ProfilScreenState extends State<ProfilScreen> {
         trailing: Icon(Icons.chevron_right, color: merah ? Colors.red : kMuted),
       );
 
-  Widget _voucher() {
-    const data = [
-      ('Pulsa 10rb', '500 Poin', Icons.phone_android),
-      ('Token Listrik', '1.500 Poin', Icons.bolt),
-      ('Kupon Sembako', '1.000 Poin', Icons.shopping_basket_outlined),
-      ('Tote Bag', '800 Poin', Icons.shopping_bag_outlined),
-    ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const SectionHead('Tukar Poin Bumi'),
-      GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 1.6,
-        children: [
-          for (final v in data)
-            InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () => _info('${v.$1} ditukar dengan ${v.$2} (simulasi)'),
-              child: Panel(
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(v.$3, color: kGreen),
-                  const SizedBox(height: 4),
-                  Text(v.$1, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  Text(v.$2, style: const TextStyle(color: kMuted, fontSize: 12)),
-                ]),
-              ),
+  Widget _poinCard() => Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [Color(0xFFFFE9B8), Color(0xFFFFD27A)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const CircleAvatar(radius: 22, backgroundColor: Colors.white, child: Icon(Icons.monetization_on, color: Color(0xFFE0A100), size: 30)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Poin Bumi Kamu', style: TextStyle(fontSize: 12, color: Color(0xFF6B5200))),
+                ValueListenableBuilder<int>(
+                  valueListenable: poinBumi,
+                  builder: (_, p, __) => Text('${angka(p)} Poin', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: kInk)),
+                ),
+              ]),
             ),
-        ],
-      ),
-    ]);
-  }
+          ]),
+          const SizedBox(height: 10),
+          const Text('Dapatkan poin dari setor sampah dan penjemputan. Tukar dengan voucher di bawah.', style: TextStyle(fontSize: 12, color: Color(0xFF6B5200))),
+          const SizedBox(height: 12),
+          ValueListenableBuilder<List<VoucherMilik>>(
+            valueListenable: voucherSaya,
+            builder: (_, l, __) => OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(backgroundColor: Colors.white, minimumSize: const Size.fromHeight(44)),
+              onPressed: () => voucherSayaSheet(context),
+              icon: const Icon(Icons.confirmation_number_outlined, color: kGreen),
+              label: Text(l.isEmpty ? 'Voucher Saya' : 'Voucher Saya (${l.length})'),
+            ),
+          ),
+        ]),
+      );
+
+  Widget _voucherTile(Voucher v, bool cukup) => Panel(
+        padding: const EdgeInsets.all(12),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(v.ikon, color: cukup ? kGreen : kMuted),
+          const SizedBox(height: 4),
+          Text(v.nama, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text('${angka(v.biaya)} Poin', style: const TextStyle(color: kMuted, fontSize: 12)),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 36),
+                backgroundColor: cukup ? kGreen : kField,
+                foregroundColor: cukup ? Colors.white : kMuted,
+                textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              ),
+              onPressed: () => tukarVoucher(context, v),
+              child: Text(cukup ? 'Tukar' : 'Poin kurang'),
+            ),
+          ),
+        ]),
+      );
+
+  Widget _voucher() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SectionHead('Tukar Poin Bumi'),
+        _poinCard(),
+        const SizedBox(height: 12),
+        ValueListenableBuilder<int>(
+          valueListenable: poinBumi,
+          builder: (_, poin, __) => GridView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 158),
+            children: [for (final v in daftarVoucher) _voucherTile(v, poin >= v.biaya)],
+          ),
+        ),
+      ]);
 
   @override
   Widget build(BuildContext context) {
