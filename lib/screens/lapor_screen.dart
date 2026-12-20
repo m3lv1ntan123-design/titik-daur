@@ -6,26 +6,6 @@ import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// Laporan lokasi baru yang dikirim pengguna (disimpan sementara di memori).
-class Laporan {
-  final String kode, nama, alamat, kategori, jam, hari, koordinat;
-  final DateTime waktu;
-  bool terverifikasi;
-  Laporan({
-    required this.kode,
-    required this.nama,
-    required this.alamat,
-    required this.kategori,
-    required this.jam,
-    required this.hari,
-    required this.koordinat,
-    required this.waktu,
-    this.terverifikasi = false,
-  });
-}
-
-final laporanSaya = ValueNotifier<List<Laporan>>([]);
-
 /// Komponen Material 3: TextFormField, kotak kategori, time picker, dropdown, dialog, image picker.
 class LaporScreen extends StatefulWidget {
   const LaporScreen({super.key});

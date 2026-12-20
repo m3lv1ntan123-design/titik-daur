@@ -47,13 +47,17 @@ class _LoginScreenState extends State<LoginScreen> {
     return null;
   }
 
-  void _masuk() => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const Shell()));
+  /// Mulai sesi baru: data pengguna sebelumnya dihapus dulu, baru nama/kontak sesi ini diisi.
+  void _masuk({String? nama, String? kontak}) {
+    resetSemuaData();
+    if (nama != null) namaPengguna.value = nama; // nama yang diketik saat daftar jadi nama akun
+    if (kontak != null) kontakPengguna.value = kontak; // email / nomor yang dipakai masuk
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const Shell()));
+  }
 
   void _go() {
     if (_key.currentState!.validate()) {
-      if (_daftar) namaPengguna.value = _nama.text.trim(); // nama yang diketik saat daftar jadi nama akun
-      kontakPengguna.value = _kontak.text.trim(); // email / nomor yang dipakai masuk
-      _masuk();
+      _masuk(nama: _daftar ? _nama.text.trim() : null, kontak: _kontak.text.trim());
     }
   }
 

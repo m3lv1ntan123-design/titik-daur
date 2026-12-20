@@ -8,21 +8,30 @@ import 'screens/login_screen.dart';
 import 'package:flutter/services.dart';
 
 /// Data bersama (state sederhana tanpa database, hilang saat aplikasi di-restart).
-final saldo = ValueNotifier<int>(148500); // Saldo Tabungan (Beranda)
-final dompet = ValueNotifier<int>(385000); // Dompet Hijau (Profil)
-final namaPengguna = ValueNotifier<String>('Melvin Tan');
-final lokasiPengguna = ValueNotifier<String>('Tebet, Jakarta Selatan');
-final kontakPengguna = ValueNotifier<String>('budi.santoso@gmail.com'); // email atau nomor WhatsApp dari form Login
-final riwayat = ValueNotifier<List<(String, String, int)>>([
-  ('Bank Sampah Maju Jaya', 'Setor 14 kg Plastik & Kertas', 45000),
-  ('Penjemputan Truk Titik Daur', 'Setor 20 kg Kardus', 50000),
-  ('Tarik Saldo ke GoPay', '0812-3456-7890', -100000),
-]);
+/// Nilai awal data contoh. Dipakai saat aplikasi dibuka dan saat [resetSemuaData] dipanggil.
+const _saldoAwal = 0;
+const _poinAwal = 0;
+const _kgTabunganAwal = 0.0``;
+const _kgTotalAwal = 0.0;
+const _kgBulanIniAwal = 0.0;
+const _namaAwal = 'Melvin Tan';
+const _lokasiAwal = 'Tebet, Jakarta Selatan';
+const _kontakAwal = 'budi.santoso@gmail.com';
+const _favoritAwal = {'Bank Sampah Maju Jaya', 'TPS 3R Berkah Alam', 'Bank Sampah Sejahtera 08'};
+List<(String, String, int)> _riwayatAwal() => [
+    ];
+
+/// Satu saldo untuk seluruh aplikasi: tampil sebagai "Saldo Tabungan" di Beranda dan "Dompet Hijau" di Profil.
+final saldo = ValueNotifier<int>(_saldoAwal);
+final namaPengguna = ValueNotifier<String>(_namaAwal);
+final lokasiPengguna = ValueNotifier<String>(_lokasiAwal);
+final kontakPengguna = ValueNotifier<String>(_kontakAwal); // email atau nomor WhatsApp dari form Login
+final riwayat = ValueNotifier<List<(String, String, int)>>(_riwayatAwal());
 
 /// Statistik daur ulang (bertambah saat setor sampah).
-final kgTabungan = ValueNotifier<double>(42.5); // Total Daur Ulang di kartu saldo (Beranda)
-final kgTotal = ValueNotifier<double>(142.5); // Total terdaur (Profil)
-final kgBulanIni = ValueNotifier<double>(14);
+final kgTabungan = ValueNotifier<double>(_kgTabunganAwal); // Total Daur Ulang di kartu saldo (Beranda)
+final kgTotal = ValueNotifier<double>(_kgTotalAwal); // Total terdaur (Profil)
+final kgBulanIni = ValueNotifier<double>(_kgBulanIniAwal);
 
 const _levelBatas = [0.0, 50.0, 100.0, 200.0, 350.0];
 const _levelNama = ['Pemula Hijau', 'Pejuang Daur', 'Pahlawan Hijau', 'Penyelamat Bumi', 'Penjaga Bumi'];
@@ -41,7 +50,7 @@ String kgText(double v) => v.toStringAsFixed(1); // 142.5
 String kgRingkas(double v) => v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(1); // 14 atau 14.5
 
 /// Lokasi favorit (disimpan lewat ikon bookmark). Awalnya 3 lokasi, sesuai teks "3 Bank Sampah langganan" di desain.
-final favorit = ValueNotifier<Set<String>>({'Bank Sampah Maju Jaya', 'TPS 3R Berkah Alam', 'Bank Sampah Sejahtera 08'});
+final favorit = ValueNotifier<Set<String>>({..._favoritAwal});
 
 void toggleFavorit(BuildContext context, Lokasi l) {
   final s = {...favorit.value};
@@ -96,9 +105,9 @@ void majuStatusPesanan(Pesanan p) {
   if (p.status >= 2) return;
   p.status++;
   if (p.status == 2) {
-    dompet.value += p.total;
+    saldo.value += p.total;
     poinBumi.value += p.poin;
-    kgTotal.value += p.kg; // hapus dua baris kgTotal / kgBulanIni ini kalau statistik kg belum kamu pasang
+    kgTotal.value += p.kg;
     kgBulanIni.value += p.kg;
     riwayat.value = [('Penjemputan Truk Titik Daur', 'Setor ${p.kg} kg • ${p.kode}', p.total), ...riwayat.value];
   }
@@ -121,7 +130,7 @@ Pill statusPill(int s) => switch (s) {
 void detailPesanan(BuildContext context, Pesanan p) => _sheet(context, (_) => _DetailPesananSheet(p));
 
 /// ---------- Poin Bumi & voucher ----------
-final poinBumi = ValueNotifier<int>(1250);
+final poinBumi = ValueNotifier<int>(_poinAwal);
 
 String angka(int v) => v.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
 
@@ -148,6 +157,53 @@ class VoucherMilik {
 }
 
 final voucherSaya = ValueNotifier<List<VoucherMilik>>([]);
+
+/// ---------- Laporan lokasi baru (dari layar Lapor) ----------
+class Laporan {
+  final String kode, nama, alamat, kategori, jam, hari, koordinat;
+  final DateTime waktu;
+  bool terverifikasi;
+  Laporan({
+    required this.kode,
+    required this.nama,
+    required this.alamat,
+    required this.kategori,
+    required this.jam,
+    required this.hari,
+    required this.koordinat,
+    required this.waktu,
+    this.terverifikasi = false,
+  });
+}
+
+final laporanSaya = ValueNotifier<List<Laporan>>([]);
+
+/// ---------- Sesi pengguna ----------
+/// Kembalikan semua data ke kondisi awal supaya tidak ada sisa data pengguna sebelumnya
+/// (saldo, poin, riwayat, pesanan, voucher, laporan, favorit, PIN, pengaturan, tab aktif).
+/// Dipanggil di awal setiap sesi login baru.
+void resetSemuaData() {
+  saldo.value = _saldoAwal;
+  poinBumi.value = _poinAwal;
+  kgTabungan.value = _kgTabunganAwal;
+  kgTotal.value = _kgTotalAwal;
+  kgBulanIni.value = _kgBulanIniAwal;
+  namaPengguna.value = _namaAwal;
+  lokasiPengguna.value = _lokasiAwal;
+  kontakPengguna.value = _kontakAwal;
+  riwayat.value = _riwayatAwal();
+  favorit.value = {..._favoritAwal};
+  pesananList.value = [];
+  voucherSaya.value = [];
+  laporanSaya.value = [];
+  _pin = null;
+  _notifWa = true;
+  _notifEmail = true;
+  navIndex.value = 0;
+}
+
+/// Keluar: kembali ke layar Login. Data dihapus lewat [resetSemuaData] saat login berikutnya.
+void keluar(NavigatorState nav) => nav.pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
 
 Widget _barisPoin(String a, String b, {bool tebal = false}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
@@ -372,10 +428,9 @@ Future<void> bukaRute(BuildContext context, Lokasi l) async {
 
 void setorSampah(BuildContext context, Lokasi l) => _sheet(context, (_) => _SetorSheet(l));
 
-void tarikSaldo(BuildContext context, {ValueNotifier<int>? sumber, String tujuan = 'GoPay'}) =>
-    _sheet(context, (_) => _TarikSheet(sumber ?? saldo, tujuan));
+void tarikSaldo(BuildContext context, {String tujuan = 'GoPay'}) => _sheet(context, (_) => _TarikSheet(saldo, tujuan));
 
-void donasi(BuildContext context, ValueNotifier<int> sumber) => _sheet(context, (_) => _DonasiSheet(sumber));
+void donasi(BuildContext context) => _sheet(context, (_) => _DonasiSheet(saldo));
 
 void tampilRiwayat(BuildContext context) => _sheet(context, (_) => const _RiwayatSheet());
 
@@ -557,11 +612,7 @@ void tampilAkunKartu(BuildContext context) {
                 ),
                 ValueListenableBuilder<int>(
                   valueListenable: saldo,
-                  builder: (_, v, __) => baris(Icons.savings_outlined, 'Saldo Tabungan', Text(rp(v), style: _bold)),
-                ),
-                ValueListenableBuilder<int>(
-                  valueListenable: dompet,
-                  builder: (_, v, __) => baris(Icons.account_balance_wallet_outlined, 'Dompet Hijau', Text(rp(v), style: _bold)),
+                  builder: (_, v, __) => baris(Icons.savings_outlined, 'Saldo (Dompet Hijau)', Text(rp(v), style: _bold)),
                 ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
@@ -576,7 +627,7 @@ void tampilAkunKartu(BuildContext context) {
                 OutlinedButton.icon(
                   onPressed: () {
                     Navigator.pop(ctx);
-                    nav.pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
+                    keluar(nav);
                   },
                   icon: const Icon(Icons.logout, color: Colors.red),
                   label: const Text('Keluar', style: TextStyle(color: Colors.red)),
@@ -599,30 +650,33 @@ class _SetorSheet extends StatefulWidget {
 
 class _SetorSheetState extends State<_SetorSheet> {
   String _jenis = 'Plastik';
-  int _kg = 5;
-  int get _total => _tarif[_jenis]! * _kg;
+  double? _kg = 5; // null = isian berat belum valid
+  int get _total => _kg == null ? 0 : (_tarif[_jenis]! * _kg!).round();
 
-    void _konfirmasi() {
+  void _konfirmasi() {
+    final kg = _kg;
+    if (kg == null) return;
+    final total = _total;
     final levelLama = infoLevel(kgTotal.value).no;
-    saldo.value += _total;
-    poinBumi.value += _total ~/ 838;
-    kgTabungan.value += _kg;
-    kgTotal.value += _kg;
-    kgBulanIni.value += _kg;
-    riwayat.value = [(widget.l.nama, 'Setor $_kg kg $_jenis', _total), ...riwayat.value];
+    saldo.value += total;
+    poinBumi.value += total ~/ 838;
+    kgTabungan.value += kg;
+    kgTotal.value += kg;
+    kgBulanIni.value += kg;
+    riwayat.value = [(widget.l.nama, 'Setor ${kgRingkas(kg)} kg $_jenis', total), ...riwayat.value];
     final lv = infoLevel(kgTotal.value);
     final m = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     m.showSnackBar(SnackBar(
       content: Text(lv.no > levelLama
-          ? 'Selamat! Naik ke Level ${lv.no} (${lv.nama}). Saldo bertambah ${rp(_total)}'
-          : 'Setoran dicatat! Saldo bertambah ${rp(_total)}, +$_kg kg terdaur'),
+          ? 'Selamat! Naik ke Level ${lv.no} (${lv.nama}). Saldo bertambah ${rp(total)}'
+          : 'Setoran dicatat! Saldo bertambah ${rp(total)}, +${kgRingkas(kg)} kg terdaur'),
     ));
   }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Setor Sampah', style: _judul),
@@ -640,12 +694,9 @@ class _SetorSheetState extends State<_SetorSheet> {
             ),
         ]),
         const SizedBox(height: 16),
-        Row(children: [
-          const Expanded(child: Text('Perkiraan berat', style: _bold)),
-          IconButton.filledTonal(onPressed: () => setState(() { if (_kg > 1) _kg--; }), icon: const Icon(Icons.remove)),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('$_kg kg', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
-          IconButton.filled(style: IconButton.styleFrom(backgroundColor: kGreen), onPressed: () => setState(() => _kg++), icon: const Icon(Icons.add)),
-        ]),
+        const Text('Perkiraan berat (ketik angka atau pakai tombol + / -)', style: _bold),
+        const SizedBox(height: 8),
+        QtyInput(value: _kg, unit: 'kg', min: 0.5, max: 500, desimal: true, onChanged: (v) => setState(() => _kg = v)),
         const SizedBox(height: 12),
         Panel(
           color: kMint,
@@ -655,7 +706,7 @@ class _SetorSheetState extends State<_SetorSheet> {
           ]),
         ),
         const SizedBox(height: 16),
-        FilledButton(onPressed: _konfirmasi, child: const Text('Konfirmasi Setor')),
+        FilledButton(onPressed: _kg == null ? null : _konfirmasi, child: const Text('Konfirmasi Setor')),
       ]),
     );
   }

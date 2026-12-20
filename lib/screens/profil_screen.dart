@@ -3,7 +3,6 @@ import '../aksi.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'login_screen.dart';
 
 /// Multi-child layout: Stack, Row, Column, Expanded, Wrap, GridView.
 class ProfilScreen extends StatefulWidget {
@@ -269,7 +268,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
         const SizedBox(height: 8),
         Row(children: [
           ValueListenableBuilder<int>(
-            valueListenable: dompet,
+            valueListenable: saldo,
             builder: (_, v, __) => Text(_lihat ? rp(v) : 'Rp •••••••', style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800)),
           ),
           IconButton(onPressed: () => setState(() => _lihat = !_lihat), icon: Icon(_lihat ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: Colors.white70)),
@@ -277,11 +276,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
         const Text('Saldo dapat dicairkan instan atau didonasikan', style: TextStyle(color: Colors.white70, fontSize: 12)),
         const SizedBox(height: 14),
         Row(children: [
-          _aksi(Icons.payments_outlined, 'Tarik e-Wallet', 'GoPay / OVO', () => tarikSaldo(context, sumber: dompet, tujuan: 'GoPay')),
+          _aksi(Icons.payments_outlined, 'Tarik e-Wallet', 'GoPay / OVO', () => tarikSaldo(context, tujuan: 'GoPay')),
           const SizedBox(width: 8),
-          _aksi(Icons.account_balance_outlined, 'Transfer Bank', 'BCA, Mandiri, BRI', () => tarikSaldo(context, sumber: dompet, tujuan: 'Transfer Bank')),
+          _aksi(Icons.account_balance_outlined, 'Transfer Bank', 'BCA, Mandiri, BRI', () => tarikSaldo(context, tujuan: 'Transfer Bank')),
           const SizedBox(width: 8),
-          _aksi(Icons.volunteer_activism_outlined, 'Donasikan', 'Bibit Pohon', () => donasi(context, dompet), oranye: true),
+          _aksi(Icons.volunteer_activism_outlined, 'Donasikan', 'Bibit Pohon', () => donasi(context), oranye: true),
         ]),
       ]),
     );
@@ -317,7 +316,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
           _menu(Icons.workspace_premium_outlined, 'Sertifikat Kontribusi Lingkungan', 'Unduh sertifikat PDF resmi DLH', () => sertifikat(context), badge: const Pill('Baru', bg: kPeach, fg: Color(0xFF7A4100))),
           _menu(Icons.school_outlined, 'Pusat Bantuan & Edukasi Daur Ulang', 'Katalog harga pilah & tips kompos', () => pusatBantuan(context)),
           _menu(Icons.tune, 'Pengaturan Akun', 'Keamanan PIN, notifikasi WhatsApp', () => pengaturanAkun(context)),
-          _menu(Icons.logout, 'Keluar', 'Keluar dari perangkat ini', () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen())), merah: true),
+          _menu(Icons.logout, 'Keluar', 'Keluar dari perangkat ini', () => keluar(Navigator.of(context)), merah: true),
         ]),
       ),
     ]);

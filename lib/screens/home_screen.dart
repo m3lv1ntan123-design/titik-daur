@@ -189,39 +189,48 @@ class _HomeScreenState extends State<HomeScreen> {
         ]),
       );
 
-  Widget _aksi(IconData i, String t, VoidCallback f) => Expanded(
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: f,
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(color: kField, borderRadius: BorderRadius.circular(16)),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              CircleAvatar(radius: 16, backgroundColor: kMint, child: Icon(i, size: 18, color: kGreen)),
-              const SizedBox(height: 6),
-              Text(t, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-            ]),
-          ),
+  /// Satu kotak angka ringkas di dasbor.
+  Widget _stat(IconData i, String label, Widget nilai) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          decoration: BoxDecoration(color: kField, borderRadius: BorderRadius.circular(16)),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            CircleAvatar(radius: 16, backgroundColor: kMint, child: Icon(i, size: 18, color: kGreen)),
+            const SizedBox(height: 6),
+            nilai,
+            Text(label, textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontSize: 12)),
+          ]),
         ),
       );
 
-  Widget _aksiPanel(bool wide) {
-    final a = [
-      _aksi(Icons.recycling, 'Setor Sampah', () => navIndex.value = 1),
-      _aksi(Icons.local_shipping_outlined, 'Panggil Truk', () => navIndex.value = 2),
-      _aksi(Icons.photo_camera_outlined, 'Deteksi AI', () => navIndex.value = 1),
-      _aksi(Icons.history, 'Riwayat', () => tampilRiwayat(context)),
-    ];
+  /// Ringkasan dasbor: Poin Bumi, kg terdaur bulan ini, pesanan penjemputan yang masih aktif.
+  Widget _ringkasan() {
+    const angkaBesar = TextStyle(fontWeight: FontWeight.w800, fontSize: 18);
     const g = SizedBox(width: 10);
     return Panel(
       padding: const EdgeInsets.all(12),
-      child: wide
-          ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Row(children: [a[0], g, a[1]]),
-              const SizedBox(height: 10),
-              Row(children: [a[2], g, a[3]]),
-            ])
-          : Row(children: [a[0], g, a[1], g, a[2], g, a[3]]),
+      child: Row(children: [
+        _stat(
+          Icons.monetization_on_outlined,
+          'Poin Bumi',
+          ValueListenableBuilder<int>(valueListenable: poinBumi, builder: (_, v, __) => Text(angka(v), style: angkaBesar)),
+        ),
+        g,
+        _stat(
+          Icons.recycling,
+          'Terdaur bulan ini',
+          ValueListenableBuilder<double>(valueListenable: kgBulanIni, builder: (_, v, __) => Text('${kgRingkas(v)} kg', style: angkaBesar)),
+        ),
+        g,
+        _stat(
+          Icons.local_shipping_outlined,
+          'Pesanan aktif',
+          ValueListenableBuilder<List<Pesanan>>(
+            valueListenable: pesananList,
+            builder: (_, l, __) => Text('${l.where((p) => p.status < 2).length}', style: angkaBesar),
+          ),
+        ),
+      ]),
     );
   }
 
@@ -342,10 +351,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Expanded(flex: 3, child: _saldo()),
                   const SizedBox(width: 24),
-                  Expanded(flex: 2, child: _aksiPanel(true)),
+                  Expanded(flex: 2, child: _ringkasan()),
                 ]),
               )
-            : Column(children: [_saldo(), gap, _aksiPanel(false)]);
+            : Column(children: [_saldo(), gap, _ringkasan()]);
 
         final cari = Column(children: [
           Row(children: [
