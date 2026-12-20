@@ -54,6 +54,69 @@ void toggleFavorit(BuildContext context, Lokasi l) {
     ));
 }
 
+/// ---------- Pesanan penjemputan ----------
+class PesananItem {
+  final String nama, unit;
+  final int qty, subtotal;
+  const PesananItem(this.nama, this.qty, this.unit, this.subtotal);
+}
+
+class Pesanan {
+  final String kode, label, alamat, catatan, tanggal, slot;
+  final DateTime dibuat;
+  final List<PesananItem> items;
+  final int total;
+  int status; // 0 menunggu, 1 mitra dalam perjalanan, 2 selesai, 3 dibatalkan
+
+  Pesanan({
+    required this.kode,
+    required this.label,
+    required this.alamat,
+    required this.catatan,
+    required this.tanggal,
+    required this.slot,
+    required this.items,
+    required this.total,
+    DateTime? dibuat,
+    this.status = 0,
+  }) : dibuat = dibuat ?? DateTime.now();
+
+  int get kg => items.where((e) => e.unit == 'kg').fold(0, (s, e) => s + e.qty);
+  int get poin => total ~/ 838;
+}
+
+final pesananList = ValueNotifier<List<Pesanan>>([]);
+
+void tambahPesanan(Pesanan p) => pesananList.value = [p, ...pesananList.value];
+
+/// Majukan status (simulasi). Saat selesai: hasil masuk Dompet Hijau, kg daur ulang bertambah.
+void majuStatusPesanan(Pesanan p) {
+  if (p.status >= 2) return;
+  p.status++;
+  if (p.status == 2) {
+    dompet.value += p.total;
+    kgTotal.value += p.kg; // hapus dua baris kgTotal / kgBulanIni ini kalau statistik kg belum kamu pasang
+    kgBulanIni.value += p.kg;
+    riwayat.value = [('Penjemputan Truk Titik Daur', 'Setor ${p.kg} kg • ${p.kode}', p.total), ...riwayat.value];
+  }
+  pesananList.value = [...pesananList.value];
+}
+
+void batalkanPesanan(Pesanan p) {
+  if (p.status != 0) return;
+  p.status = 3;
+  pesananList.value = [...pesananList.value];
+}
+
+Pill statusPill(int s) => switch (s) {
+      0 => const Pill('Menunggu Penjemputan', bg: kPeach, fg: Color(0xFF7A4100), icon: Icons.schedule),
+      1 => const Pill('Mitra Dalam Perjalanan', bg: kBlue, fg: Color(0xFF1D3A6B), icon: Icons.local_shipping_outlined),
+      2 => const Pill('Selesai', icon: Icons.check_circle_outline),
+      _ => const Pill('Dibatalkan', bg: Color(0xFFFFE0E0), fg: Colors.red, icon: Icons.cancel_outlined),
+    };
+
+void detailPesanan(BuildContext context, Pesanan p) => _sheet(context, (_) => _DetailPesananSheet(p));
+
 String? _pin; // null = PIN nonaktif
 bool _notifWa = true, _notifEmail = true;
 bool get pinAktif => _pin != null;
@@ -758,4 +821,144 @@ class _EditProfilSheetState extends State<_EditProfilSheet> {
       ]),
     );
   }
+}
+
+class _DetailPesananSheet extends StatelessWidget {
+  final Pesanan p;
+  const _DetailPesananSheet(this.p);
+
+  Widget _langkah(IconData ic, String t, bool selesai, bool aktif) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(children: [
+          CircleAvatar(
+            radius: 14,
+            backgroundColor: selesai ? kGreen : (aktif ? kMint : kField),
+            child: Icon(selesai ? Icons.check : ic, size: 16, color: selesai ? Colors.white : (aktif ? kGreen : kMuted)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(t, style: TextStyle(fontWeight: selesai || aktif ? FontWeight.bold : FontWeight.normal, color: selesai || aktif ? kInk : kMuted)),
+          ),
+        ]),
+      );
+
+  Widget _baris(IconData i, String label, String isi) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(i, size: 20, color: kGreen),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: const TextStyle(color: kMuted, fontSize: 12)),
+              Text(isi, style: _bold),
+            ]),
+          ),
+        ]),
+      );
+
+  void _maju(BuildContext ctx) {
+    final m = ScaffoldMessenger.of(ctx);
+    majuStatusPesanan(p);
+    m.showSnackBar(SnackBar(
+      content: Text(p.status == 2
+          ? 'Penjemputan selesai! ${rp(p.total)} masuk ke Dompet Hijau, +${p.kg} kg terdaur'
+          : 'Mitra berangkat menuju lokasimu'),
+    ));
+  }
+
+  Future<void> _batal(BuildContext ctx) async {
+    final ya = await showDialog<bool>(
+      context: ctx,
+      builder: (d) => AlertDialog(
+        title: const Text('Batalkan pesanan?'),
+        content: Text('Pesanan ${p.kode} akan dibatalkan.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Tidak')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Ya, Batalkan'),
+          ),
+        ],
+      ),
+    );
+    if (ya == true) {
+      batalkanPesanan(p);
+      if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Pesanan ${p.kode} dibatalkan')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<List<Pesanan>>(
+        valueListenable: pesananList,
+        builder: (ctx, _, __) {
+          final s = p.status;
+          final stage = s.clamp(0, 2);
+          bool done(int i) => stage == 2 || i < stage;
+          bool aktif(int i) => stage < 2 && i == stage;
+          final jam = '${p.dibuat.hour.toString().padLeft(2, '0')}:${p.dibuat.minute.toString().padLeft(2, '0')}';
+          return ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .85),
+            child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 0, 20, 20), children: [
+              Row(children: [Expanded(child: Text(p.kode, style: _judul)), statusPill(s)]),
+              Text('Dibuat hari ini pukul $jam', style: const TextStyle(color: kMuted, fontSize: 12)),
+              const SizedBox(height: 12),
+              if (s == 3)
+                const Panel(
+                  color: Color(0xFFFFE0E0),
+                  child: Row(children: [
+                    Icon(Icons.cancel_outlined, color: Colors.red),
+                    SizedBox(width: 12),
+                    Expanded(child: Text('Pesanan ini dibatalkan.')),
+                  ]),
+                )
+              else ...[
+                _langkah(Icons.receipt_long_outlined, 'Pesanan diterima', done(0), aktif(0)),
+                _langkah(Icons.local_shipping_outlined, 'Mitra dalam perjalanan', done(1), aktif(1)),
+                _langkah(Icons.verified_outlined, 'Sampah dijemput, hasil masuk Dompet Hijau', done(2), aktif(2)),
+              ],
+              const Divider(height: 28),
+              const Text('Sampah yang dijemput', style: _bold),
+              const SizedBox(height: 6),
+              for (final e in p.items)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(children: [
+                    Expanded(child: Text('${e.nama}  •  ${e.qty} ${e.unit}')),
+                    Text(rp(e.subtotal), style: _bold),
+                  ]),
+                ),
+              const Divider(height: 24),
+              Row(children: [
+                const Expanded(child: Text('Total estimasi', style: _bold)),
+                Text(rp(p.total), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: kGreen)),
+              ]),
+              const SizedBox(height: 4),
+              Align(alignment: Alignment.centerLeft, child: Pill('+${p.poin} Poin Bumi', bg: kGreen, fg: Colors.white, icon: Icons.local_offer_outlined)),
+              const Divider(height: 28),
+              _baris(Icons.calendar_month, 'Jadwal penjemputan', '${p.tanggal}\n${p.slot}'),
+              _baris(Icons.place_outlined, p.label, p.alamat),
+              if (p.catatan.isNotEmpty) _baris(Icons.edit_note, 'Catatan untuk driver', p.catatan),
+              const SizedBox(height: 12),
+              if (s < 2) ...[
+                FilledButton.icon(
+                  onPressed: () => _maju(ctx),
+                  icon: const Icon(Icons.fast_forward),
+                  label: Text(s == 0 ? 'Simulasi: mitra berangkat' : 'Simulasi: penjemputan selesai'),
+                ),
+                const SizedBox(height: 4),
+                const Text('Tombol simulasi hanya untuk demo, karena belum ada mitra sungguhan.', textAlign: TextAlign.center, style: TextStyle(color: kMuted, fontSize: 11)),
+              ],
+              if (s == 0) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => _batal(ctx),
+                  icon: const Icon(Icons.close, color: Colors.red),
+                  label: const Text('Batalkan Pesanan', style: TextStyle(color: Colors.red)),
+                ),
+              ],
+            ]),
+          );
+        },
+      );
 }

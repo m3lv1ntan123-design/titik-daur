@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import '../aksi.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// Pesan Penjemputan bertahap (wizard): 1 Pilih Sampah, 2 Alamat & Waktu, 3 Konfirmasi.
+/// Pesan Penjemputan bertahap (wizard) + daftar "Pesanan Saya".
 class _Item {
   final String nama, ket, unit;
   final int harga;
@@ -43,6 +44,7 @@ class _PesananScreenState extends State<PesananScreen> {
   static const _hariNama = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
   List<_Item> _items = _defaultItems();
+  int _tab = 0; // 0 = Pesan Baru, 1 = Pesanan Saya
   int _step = 0;
   bool _selesai = false;
   String _kode = '';
@@ -81,6 +83,21 @@ class _PesananScreenState extends State<PesananScreen> {
     _slot = 0;
   }
 
+  void _reset() {
+    _items = _defaultItems();
+    _step = 0;
+    _selesai = false;
+    _tanggal = _hariIni;
+    _slot = 1;
+    _pastikanSlot();
+  }
+
+  void _pesanBaru() => setState(_reset);
+  void _lihatPesanan() => setState(() {
+        _reset();
+        _tab = 1;
+      });
+
   void _lanjut() {
     if (_step == 0) {
       if (_items.isEmpty) return _info('Pilih minimal satu jenis sampah');
@@ -90,21 +107,24 @@ class _PesananScreenState extends State<PesananScreen> {
       if (_lewat(_slot)) return _info('Slot waktu sudah lewat, pilih slot lain');
       setState(() => _step = 2);
     } else {
+      // Konfirmasi: simpan pesanan supaya bisa dilihat di "Pesanan Saya"
+      final p = Pesanan(
+        kode: 'TD-${DateTime.now().millisecondsSinceEpoch % 90000 + 10000}',
+        label: _label,
+        alamat: _alamat,
+        catatan: _catatan,
+        tanggal: _tgl(_tanggal),
+        slot: '${_slots[_slot].$1}, ${_slots[_slot].$2}',
+        items: [for (final e in _items) PesananItem(e.nama, e.qty, e.unit, e.harga * e.qty)],
+        total: _total,
+      );
+      tambahPesanan(p);
       setState(() {
-        _kode = 'TD-${(DateTime.now().millisecondsSinceEpoch % 90000 + 10000)}';
+        _kode = p.kode;
         _selesai = true;
       });
     }
   }
-
-  void _pesanBaru() => setState(() {
-        _items = _defaultItems();
-        _step = 0;
-        _selesai = false;
-        _tanggal = _hariIni;
-        _slot = 1;
-        _pastikanSlot();
-      });
 
   Future<void> _pilihTanggal() async {
     final p = await showDatePicker(
@@ -200,6 +220,122 @@ class _PesananScreenState extends State<PesananScreen> {
       ),
     );
   }
+
+  // ---------- Tab Pesan Baru / Pesanan Saya ----------
+  Widget _tabBar() => ValueListenableBuilder<List<Pesanan>>(
+        valueListenable: pesananList,
+        builder: (_, list, __) {
+          Widget t(int i, String s) => Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _tab = i),
+                  child: Container(
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(color: _tab == i ? kGreen : Colors.transparent, borderRadius: BorderRadius.circular(12)),
+                    child: Text(s, style: TextStyle(fontWeight: FontWeight.w600, color: _tab == i ? Colors.white : kInk)),
+                  ),
+                ),
+              );
+          return Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(color: kField, borderRadius: BorderRadius.circular(16)),
+            child: Row(children: [t(0, 'Pesan Baru'), t(1, list.isEmpty ? 'Pesanan Saya' : 'Pesanan Saya (${list.length})')]),
+          );
+        },
+      );
+
+  /// Banner di Pesan Baru kalau masih ada pesanan aktif.
+  Widget _bannerAktif() => ValueListenableBuilder<List<Pesanan>>(
+        valueListenable: pesananList,
+        builder: (_, list, __) {
+          final n = list.where((p) => p.status < 2).length;
+          if (n == 0) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => setState(() => _tab = 1),
+              child: Panel(
+                color: kMint,
+                child: Row(children: [
+                  const Icon(Icons.local_shipping_outlined, color: kGreen),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text('Kamu punya $n pesanan aktif', style: const TextStyle(fontWeight: FontWeight.bold))),
+                  const Text('Lihat', style: TextStyle(color: kGreen, fontWeight: FontWeight.bold)),
+                  const Icon(Icons.chevron_right, color: kGreen),
+                ]),
+              ),
+            ),
+          );
+        },
+      );
+
+  Widget _kartuPesanan(Pesanan p) {
+    final lain = p.items.length - 1;
+    final pertama = p.items.first;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => detailPesanan(context, p),
+        child: Panel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text(p.kode, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+              statusPill(p.status),
+            ]),
+            const SizedBox(height: 10),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.calendar_month, size: 18, color: kGreen),
+              const SizedBox(width: 8),
+              Expanded(child: Text('${p.tanggal}\n${p.slot}', style: const TextStyle(fontSize: 13))),
+            ]),
+            const SizedBox(height: 6),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.place_outlined, size: 18, color: kGreen),
+              const SizedBox(width: 8),
+              Expanded(child: Text('${p.label} • ${p.alamat}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: kMuted))),
+            ]),
+            const SizedBox(height: 6),
+            Text('${pertama.nama} ${pertama.qty} ${pertama.unit}${lain > 0 ? '  +$lain lainnya' : ''}', style: const TextStyle(fontSize: 13)),
+            const Divider(height: 20),
+            Row(children: [
+              const Expanded(child: Text('Estimasi diterima', style: TextStyle(color: kMuted))),
+              Text(_rp(p.total), style: const TextStyle(fontWeight: FontWeight.w800, color: kGreen)),
+              const SizedBox(width: 6),
+              const Icon(Icons.chevron_right, color: kMuted),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _tabPesananSaya(bool wide) => ValueListenableBuilder<List<Pesanan>>(
+        valueListenable: pesananList,
+        builder: (_, list, __) {
+          if (list.isEmpty) {
+            return Panel(
+              child: Column(children: [
+                const CircleAvatar(radius: 32, backgroundColor: kMint, child: Icon(Icons.receipt_long_outlined, size: 32, color: kGreen)),
+                gap,
+                const Text('Belum ada pesanan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                const Text('Pesanan penjemputan yang kamu buat akan muncul di sini.', textAlign: TextAlign.center, style: TextStyle(color: kMuted)),
+                gap,
+                FilledButton(onPressed: () => setState(() => _tab = 0), child: const Text('Buat Pesanan')),
+              ]),
+            );
+          }
+          final kartu = [for (final p in list) _kartuPesanan(p)];
+          if (!wide) return Column(children: kartu);
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Column(children: [for (var i = 0; i < kartu.length; i += 2) kartu[i]])),
+            const SizedBox(width: 16),
+            Expanded(child: Column(children: [for (var i = 1; i < kartu.length; i += 2) kartu[i]])),
+          ]);
+        },
+      );
 
   // ---------- Stepper ----------
   Widget _stepItem(int i) {
@@ -532,9 +668,11 @@ class _PesananScreenState extends State<PesananScreen> {
               const SizedBox(height: 8),
               Text('Estimasi diterima ${_rp(_total)}', style: const TextStyle(fontWeight: FontWeight.bold, color: kGreen)),
               const SizedBox(height: 24),
-              FilledButton(onPressed: () => navIndex.value = 0, child: const Text('Kembali ke Beranda')),
+              FilledButton.icon(onPressed: _lihatPesanan, icon: const Icon(Icons.receipt_long_outlined), label: const Text('Lihat Pesanan Saya')),
               const SizedBox(height: 10),
               OutlinedButton(onPressed: _pesanBaru, child: const Text('Buat Pesanan Baru')),
+              const SizedBox(height: 4),
+              TextButton(onPressed: () => navIndex.value = 0, child: const Text('Kembali ke Beranda')),
             ]),
           ),
         ),
@@ -589,7 +727,7 @@ class _PesananScreenState extends State<PesananScreen> {
     return Column(children: [
       Expanded(
         child: AdaptivePage(
-          key: ValueKey('$_step$_selesai'), // ganti tahap = scroll kembali ke atas
+          key: ValueKey('$_tab$_step$_selesai'), // ganti tab / tahap = scroll kembali ke atas
           builder: (wide) => Column(children: [
             const Row(children: [
               Icon(Icons.local_shipping_outlined, color: kGreen),
@@ -598,9 +736,14 @@ class _PesananScreenState extends State<PesananScreen> {
               Pill('Pickup Kilat'),
             ]),
             gap,
-            if (_selesai)
+            _tabBar(),
+            gap,
+            if (_tab == 1)
+              _tabPesananSaya(wide)
+            else if (_selesai)
               _sukses()
             else ...[
+              _bannerAktif(),
               _stepper(),
               gap,
               if (_step == 0) _tahap1(wide) else if (_step == 1) _tahap2(wide) else _tahap3(wide),
@@ -608,7 +751,7 @@ class _PesananScreenState extends State<PesananScreen> {
           ]),
         ),
       ),
-      if (!_selesai) _barBawah(),
+      if (_tab == 0 && !_selesai) _barBawah(),
     ]);
   }
 }
