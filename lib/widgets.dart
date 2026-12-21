@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'data.dart';
 import 'screens/detail_screen.dart';
 import 'theme.dart';
@@ -24,6 +25,119 @@ class Panel extends StatelessWidget {
           boxShadow: const [BoxShadow(color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, 4))],
         ),
         child: child,
+      );
+}
+
+/// Input jumlah: kolom yang bisa diketik langsung, dilengkapi tombol - dan +.
+/// [onChanged] menerima null selama isian belum valid (kosong, bukan angka, atau di luar batas min/max).
+class QtyInput extends StatefulWidget {
+  final double? value;
+  final String unit;
+  final double min, max, step;
+  final bool desimal;
+  final Color fill;
+  final ValueChanged<double?> onChanged;
+  const QtyInput({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.unit = 'kg',
+    this.min = 1,
+    this.max = 999,
+    this.step = 1,
+    this.desimal = false,
+    this.fill = kField,
+  });
+
+  @override
+  State<QtyInput> createState() => _QtyInputState();
+}
+
+class _QtyInputState extends State<QtyInput> {
+  late final TextEditingController _c = TextEditingController(text: _fmt(widget.value));
+  String? _err;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  String _fmt(double? v) => v == null ? '' : (v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(1));
+
+  /// Baca teks jadi angka (koma dianggap titik, dibulatkan 1 desimal). null kalau bukan angka.
+  double? _baca(String teks) {
+    final t = teks.trim().replaceAll(',', '.');
+    final v = widget.desimal ? double.tryParse(t) : int.tryParse(t)?.toDouble();
+    return v == null ? null : (v * 10).round() / 10;
+  }
+
+  void _ketik(String teks) {
+    final v = _baca(teks);
+    String? err;
+    if (teks.trim().isEmpty) {
+      err = 'Isi jumlah';
+    } else if (v == null) {
+      err = 'Angka tidak valid';
+    } else if (v < widget.min) {
+      err = 'Minimal ${_fmt(widget.min)} ${widget.unit}';
+    } else if (v > widget.max) {
+      err = 'Maksimal ${_fmt(widget.max)} ${widget.unit}';
+    }
+    setState(() => _err = err);
+    widget.onChanged(err == null ? v : null);
+  }
+
+  void _ubah(int arah) {
+    final saat = widget.value;
+    final v = saat == null ? widget.min : (saat + arah * widget.step).clamp(widget.min, widget.max).toDouble();
+    _c.text = _fmt(v);
+    setState(() => _err = null);
+    widget.onChanged(v);
+  }
+
+  @override
+  void didUpdateWidget(QtyInput old) {
+    super.didUpdateWidget(old);
+    final v = widget.value;
+    if (v != null && v != _baca(_c.text)) _c.text = _fmt(v); // nilai diubah dari luar
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          IconButton.filledTonal(tooltip: 'Kurangi', onPressed: () => _ubah(-1), icon: const Icon(Icons.remove)),
+          SizedBox(
+            width: 108,
+            child: TextField(
+              controller: _c,
+              textAlign: TextAlign.center,
+              keyboardType: TextInputType.numberWithOptions(decimal: widget.desimal),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(widget.desimal ? r'[0-9.,]' : r'[0-9]')),
+                LengthLimitingTextInputFormatter(6),
+              ],
+              onChanged: _ketik,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              decoration: InputDecoration(
+                isDense: true,
+                fillColor: widget.fill,
+                suffixText: widget.unit,
+                errorText: _err,
+                errorMaxLines: 2,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+              ),
+            ),
+          ),
+          IconButton.filled(
+            tooltip: 'Tambah',
+            style: IconButton.styleFrom(backgroundColor: kGreen),
+            onPressed: () => _ubah(1),
+            icon: const Icon(Icons.add),
+          ),
+        ],
       );
 }
 
@@ -310,7 +424,7 @@ class _PinPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PinPainter old) => old.color != color;
-}
+} 
 
 /// Gambar dasar peta: gedung, taman, sungai, jalan, dan nama jalan.
 class _MapPainter extends CustomPainter {

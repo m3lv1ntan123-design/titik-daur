@@ -53,6 +53,7 @@ class _PesananScreenState extends State<PesananScreen> {
   String _label = 'Rumah Utama';
   String _alamat = 'Jl. Tebet Timur Dalam VII No. 14, RT 04 / RW 08, Tebet, Jakarta Selatan';
   String _catatan = 'Taruh di depan pagar samping pot bunga';
+  bool _infoTutupTampil = false; // pop up "hari ini tutup" cukup sekali selama masih di luar jam layanan
 
   @override
   void initState() {
@@ -69,18 +70,63 @@ class _PesananScreenState extends State<PesananScreen> {
 
   void _info(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
 
-  bool _lewat(int i) => DateUtils.isSameDay(_tanggal, _hariIni) && DateTime.now().hour >= _slots[i].$5;
+  /// Pop up pemberitahuan supaya user tahu kenapa jadwal berubah / tidak bisa dipilih.
+  Future<void> _popup(String judul, String isi) => showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: const Icon(Icons.schedule, color: kGreen, size: 36),
+          title: Text(judul),
+          content: Text(isi),
+          actions: [
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(110, 44)),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Mengerti'),
+            ),
+          ],
+        ),
+      );
 
-  void _pastikanSlot() {
-    if (!_lewat(_slot)) return;
+  /// Slot ke-[i] hari ini sudah lewat (jam sekarang melewati jam selesai slot).
+  bool _slotLewat(int i) => DateTime.now().hour >= _slots[i].$5;
+
+  /// Semua slot hari ini sudah lewat = hari ini tidak bisa dipilih lagi (di luar jam layanan).
+  bool get _hariIniTutup => [for (var i = 0; i < _slots.length; i++) _slotLewat(i)].every((e) => e);
+
+  /// Slot ke-[i] pada tanggal yang sedang dipilih tidak bisa dipilih karena sudah lewat.
+  bool _lewat(int i) => DateUtils.isSameDay(_tanggal, _hariIni) && _slotLewat(i);
+
+  String get _jamLayanan => '${_slots.first.$2.split(' - ').first} - ${_slots.last.$2.split(' - ').last}';
+
+  String get _pesanTutup =>
+      'Penjemputan hari ini sudah tidak tersedia karena sudah di luar jam layanan ($_jamLayanan). Silakan pilih besok atau tanggal lain.';
+
+  /// Pastikan tanggal dan slot yang dipilih masih valid. Mengembalikan pesan kalau hanya slot yang digeser, null kalau tidak ada perubahan atau tanggal yang pindah ke besok.
+  String? _pastikanSlot() {
+    if (!_lewat(_slot)) return null;
+    final lama = _slots[_slot].$1;
     for (var i = 0; i < _slots.length; i++) {
       if (!_lewat(i)) {
         _slot = i;
-        return;
+        return 'Slot $lama hari ini sudah lewat. Jadwal dipindah ke ${_slots[i].$1} (${_slots[i].$2}).';
       }
     }
     _tanggal = _hariIni.add(const Duration(days: 1));
     _slot = 0;
+    return null;
+  }
+
+  /// Rapikan jadwal, lalu beri tahu user lewat pop up kalau hari ini tidak bisa dipilih atau slot-nya bergeser.
+  void _cekJadwal() {
+    final geser = _pastikanSlot();
+    if (_hariIniTutup) {
+      if (_infoTutupTampil) return;
+      _infoTutupTampil = true;
+      _popup('Hari ini tidak bisa dipilih', _pesanTutup);
+    } else {
+      _infoTutupTampil = false;
+      if (geser != null) _popup('Slot waktu disesuaikan', geser);
+    }
   }
 
   void _reset() {
@@ -101,10 +147,17 @@ class _PesananScreenState extends State<PesananScreen> {
   void _lanjut() {
     if (_step == 0) {
       if (_items.isEmpty) return _info('Pilih minimal satu jenis sampah');
+      if (_items.any((e) => e.qty < 1)) return _info('Isi jumlah semua sampah dengan benar');
+      _cekJadwal();
       setState(() => _step = 1);
     } else if (_step == 1) {
       if (_alamat.trim().isEmpty) return _info('Alamat penjemputan wajib diisi');
-      if (_lewat(_slot)) return _info('Slot waktu sudah lewat, pilih slot lain');
+      if (_lewat(_slot)) {
+        // Waktu terus berjalan selama user mengisi form: slot yang tadi dipilih bisa saja sudah lewat.
+        _cekJadwal();
+        setState(() {});
+        return;
+      }
       setState(() => _step = 2);
     } else {
       // Konfirmasi: simpan pesanan supaya bisa dilihat di "Pesanan Saya"
@@ -127,11 +180,13 @@ class _PesananScreenState extends State<PesananScreen> {
   }
 
   Future<void> _pilihTanggal() async {
+    _pastikanSlot(); // tanggal awal di kalender tidak boleh hari yang sudah tidak bisa dipilih
     final p = await showDatePicker(
       context: context,
       initialDate: _tanggal,
       firstDate: _hariIni,
       lastDate: _hariIni.add(const Duration(days: 30)),
+      selectableDayPredicate: (d) => !(DateUtils.isSameDay(d, _hariIni) && _hariIniTutup), // hari ini abu-abu kalau sudah tutup
       helpText: 'Pilih tanggal penjemputan',
       cancelText: 'Batal',
       confirmText: 'Pilih',
@@ -379,6 +434,7 @@ class _PesananScreenState extends State<PesananScreen> {
 
   // ---------- Komponen bersama ----------
   Widget _barang(_Item e) => Container(
+        key: ObjectKey(e), // supaya isi kolom jumlah ikut barangnya saat ada barang yang dihapus
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(color: kField, borderRadius: BorderRadius.circular(16)),
@@ -395,23 +451,23 @@ class _PesananScreenState extends State<PesananScreen> {
             IconButton(onPressed: () => setState(() => _items.remove(e)), icon: const Icon(Icons.close, size: 18)),
           ]),
           const SizedBox(height: 8),
-          Row(children: [
-            const Text('Subtotal: ', style: TextStyle(color: kMuted, fontSize: 12)),
-            Text(_rp(e.harga * e.qty), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            const Spacer(),
-            Container(
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                IconButton(onPressed: () => setState(() { if (e.qty > 1) e.qty--; }), icon: const Icon(Icons.remove, size: 18)),
-                Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text('${e.qty} ${e.unit}', style: const TextStyle(fontWeight: FontWeight.bold))),
-                IconButton(
-                  style: IconButton.styleFrom(backgroundColor: kGreen, foregroundColor: Colors.white),
-                  onPressed: () => setState(() => e.qty++),
-                  icon: const Icon(Icons.add, size: 18),
-                ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 8,
+            children: [
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                const Text('Subtotal: ', style: TextStyle(color: kMuted, fontSize: 12)),
+                Text(_rp(e.harga * e.qty), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               ]),
-            ),
-          ]),
+              QtyInput(
+                fill: Colors.white,
+                value: e.qty > 0 ? e.qty.toDouble() : null, // qty 0 = isian belum valid
+                unit: e.unit,
+                onChanged: (v) => setState(() => e.qty = v?.round() ?? 0),
+              ),
+            ],
+          ),
         ]),
       );
 
@@ -468,20 +524,30 @@ class _PesananScreenState extends State<PesananScreen> {
   Widget _hariChip(int offset, String a) {
     final d = _hariIni.add(Duration(days: offset));
     final on = DateUtils.isSameDay(_tanggal, d);
+    final mati = offset == 0 && _hariIniTutup; // "Hari Ini" sudah tidak bisa dipilih
     return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() {
-          _tanggal = d;
-          _pastikanSlot();
-        }),
-        child: Container(
-          margin: EdgeInsets.only(right: offset < 2 ? 8 : 0),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(color: on ? kGreen : kField, borderRadius: BorderRadius.circular(14)),
-          child: Column(children: [
-            Text(a, style: TextStyle(fontSize: 12, color: on ? Colors.white70 : kMuted)),
-            Text(_singkat(d), style: TextStyle(fontWeight: FontWeight.bold, color: on ? Colors.white : kInk)),
-          ]),
+      child: Opacity(
+        opacity: mati ? .5 : 1,
+        child: GestureDetector(
+          onTap: () {
+            if (mati) {
+              _popup('Hari ini tidak bisa dipilih', _pesanTutup);
+              return;
+            }
+            setState(() {
+              _tanggal = d;
+              _pastikanSlot();
+            });
+          },
+          child: Container(
+            margin: EdgeInsets.only(right: offset < 2 ? 8 : 0),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(color: on ? kGreen : kField, borderRadius: BorderRadius.circular(14)),
+            child: Column(children: [
+              Text(a, style: TextStyle(fontSize: 12, color: on ? Colors.white70 : kMuted)),
+              Text(_singkat(d), style: TextStyle(fontWeight: FontWeight.bold, color: on ? Colors.white : kInk)),
+            ]),
+          ),
         ),
       ),
     );
