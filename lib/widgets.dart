@@ -284,7 +284,9 @@ class MapPin {
 }
 
 /// Peta ilustrasi yang digambar dengan CustomPaint (gedung, taman, sungai, jalan, label).
-/// [pins] kosong = tiga pin dekoratif. [interaktif] = bisa digeser dan di-zoom.
+/// [pins] kosong = tiga pin dekoratif.
+/// [interaktif] = peta 1,6x lebih luas dari layar, bisa digeser dan di-zoom.
+/// [fokus] = ubah nilainya untuk menggeser peta ke titik tertentu (hanya mode interaktif).
 class FakeMap extends StatefulWidget {
   final double? height;
   final String? label;
@@ -292,19 +294,61 @@ class FakeMap extends StatefulWidget {
   final bool interaktif;
   final bool lokasiAnda;
   final double radius;
-  const FakeMap({super.key, this.height, this.label, this.pins, this.interaktif = false, this.lokasiAnda = true, this.radius = 16});
+  final (Alignment, int)? fokus;
+  const FakeMap({super.key, this.height, this.label, this.pins, this.interaktif = false, this.lokasiAnda = true, this.radius = 16, this.fokus});
 
   @override
   State<FakeMap> createState() => _FakeMapState();
 }
 
-class _FakeMapState extends State<FakeMap> with SingleTickerProviderStateMixin {
+class _FakeMapState extends State<FakeMap> with TickerProviderStateMixin {
+  static const _dunia = 1.6; // luas peta yang bisa digeser = 1,6x layar
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat();
+  late final AnimationController _geser = AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
+  final _tc = TransformationController();
+  Animation<Matrix4>? _anim;
+  Size _view = Size.zero;
+  bool _awal = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _geser.addListener(() {
+      final a = _anim;
+      if (a != null) _tc.value = a.value;
+    });
+  }
 
   @override
   void dispose() {
     _c.dispose();
+    _geser.dispose();
+    _tc.dispose();
     super.dispose();
+  }
+
+  /// Matriks yang menaruh titik [a] di tengah layar pada skala [s] (tidak keluar dari tepi peta).
+  Matrix4 _pusatkan(Alignment a, double s) {
+    final w = _view.width * _dunia, h = _view.height * _dunia;
+    final px = (a.x + 1) / 2 * w, py = (a.y + 1) / 2 * h;
+    final tx = (_view.width / 2 - px * s).clamp(math.min(_view.width - w * s, 0.0), 0.0).toDouble();
+    final ty = (_view.height / 2 - py * s).clamp(math.min(_view.height - h * s, 0.0), 0.0).toDouble();
+    return Matrix4.identity()
+      ..translate(tx, ty)
+      ..scale(s);
+  }
+
+  @override
+  void didUpdateWidget(FakeMap old) {
+    super.didUpdateWidget(old);
+    final f = widget.fokus;
+    if (widget.interaktif && f != null && f != old.fokus && _view != Size.zero) {
+      final s = _tc.value.getMaxScaleOnAxis();
+      _anim = Matrix4Tween(begin: _tc.value, end: _pusatkan(f.$1, s)).animate(CurvedAnimation(parent: _geser, curve: Curves.easeInOut));
+      _geser
+        ..reset()
+        ..forward();
+    }
   }
 
   Widget _titikAnda() => AnimatedBuilder(
@@ -336,16 +380,38 @@ class _FakeMapState extends State<FakeMap> with SingleTickerProviderStateMixin {
     final pins = [...(widget.pins ?? const [MapPin(Alignment(-.5, -.4)), MapPin(Alignment(.5, -.2)), MapPin(Alignment(-.1, .35))])];
     pins.sort((a, b) => (a.aktif ? 1 : 0) - (b.aktif ? 1 : 0)); // pin aktif digambar paling atas
 
-    Widget peta = Stack(fit: StackFit.expand, children: [
-      const RepaintBoundary(child: CustomPaint(painter: _MapPainter())),
-      if (widget.lokasiAnda) Align(alignment: const Alignment(.05, .12), child: _titikAnda()),
-      for (final p in pins)
-        Align(
-          alignment: p.pos,
-          child: Transform.translate(offset: Offset(0, -(p.aktif ? 28.0 : 22.0)), child: _PinWidget(p)), // ujung pin tepat di titik lokasi
-        ),
-    ]);
-    if (widget.interaktif) peta = InteractiveViewer(minScale: 1, maxScale: 3, child: peta);
+    Widget isi() => Stack(fit: StackFit.expand, children: [
+          const RepaintBoundary(child: CustomPaint(painter: _MapPainter())),
+          if (widget.lokasiAnda) Align(alignment: const Alignment(.05, .12), child: _titikAnda()),
+          for (final p in pins)
+            Align(
+              alignment: p.pos,
+              child: Transform.translate(offset: Offset(0, -(p.aktif ? 28.0 : 22.0)), child: _PinWidget(p)), // ujung pin tepat di titik lokasi
+            ),
+        ]);
+
+    Widget peta;
+    if (widget.interaktif) {
+      peta = LayoutBuilder(builder: (context, box) {
+        _view = Size(box.maxWidth, box.maxHeight);
+        if (!_awal) {
+          _awal = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _tc.value = _pusatkan(const Alignment(.05, .12), 1.0); // mulai dari sekitar "Lokasi Anda"
+          });
+        }
+        return InteractiveViewer(
+          transformationController: _tc,
+          constrained: false,
+          minScale: 1 / _dunia,
+          maxScale: 2.5,
+          boundaryMargin: EdgeInsets.zero,
+          child: SizedBox(width: _view.width * _dunia, height: _view.height * _dunia, child: isi()),
+        );
+      });
+    } else {
+      peta = isi();
+    }
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(widget.radius),
