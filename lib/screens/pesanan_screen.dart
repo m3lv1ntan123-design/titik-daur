@@ -13,12 +13,18 @@ class _Item {
   _Item(this.nama, this.ket, this.harga, this.qty, this.unit, this.icon);
 }
 
-List<_Item> _defaultItems() => [
-      _Item('Botol Plastik PET & Gelas', 'Rp 3.500 / kg • Bersih & kering', 3500, 8, 'kg', Icons.local_drink_outlined),
-      _Item('Kardus & Kertas Bekas', 'Rp 2.500 / kg • Terlipat rapi', 2500, 15, 'kg', Icons.inventory_2_outlined),
-      _Item('Minyak Jelantah', 'Rp 7.000 / liter • Jeriken tertutup', 7000, 5, 'liter', Icons.oil_barrel_outlined),
-    ];
+/// Semua jenis sampah yang bisa dipilih: nama, keterangan, harga, satuan, ikon, jumlah awal.
+const _katalog = [
+  ('Botol Plastik PET & Gelas', 'Rp 3.500 / kg • Bersih & kering', 3500, 'kg', Icons.local_drink_outlined, 8),
+  ('Kardus & Kertas Bekas', 'Rp 2.500 / kg • Terlipat rapi', 2500, 'kg', Icons.inventory_2_outlined, 15),
+  ('Minyak Jelantah', 'Rp 7.000 / liter • Jeriken tertutup', 7000, 'liter', Icons.oil_barrel_outlined, 5),
+  ('Kaca & Botol Kaca', 'Rp 1.500 / kg • Utuh, tanpa tutup', 1500, 'kg', Icons.wine_bar_outlined, 1),
+  ('Logam & Kaleng', 'Rp 6.000 / kg • Dibilas bersih', 6000, 'kg', Icons.hardware, 1),
+  ('E-Waste Kecil', 'Rp 4.000 / kg • Kabel, charger, HP lama', 4000, 'kg', Icons.devices_other, 1),
+];
 
+/// Isi awal pesanan: tiga jenis pertama di katalog.
+List<_Item> _defaultItems() => [for (final k in _katalog.take(3)) _Item(k.$1, k.$2, k.$3, k.$6, k.$4, k.$5)];
 class PesananScreen extends StatefulWidget {
   const PesananScreen({super.key});
   @override
@@ -27,12 +33,6 @@ class PesananScreen extends StatefulWidget {
 
 class _PesananScreenState extends State<PesananScreen> {
   static const _stepNama = ['Pilih Sampah', 'Alamat & Waktu', 'Konfirmasi'];
-
-  static const _kategoriLain = [
-    ('Kaca & Botol Kaca', 'Rp 1.500 / kg • Utuh, tanpa tutup', 1500, 'kg', Icons.wine_bar_outlined),
-    ('Logam & Kaleng', 'Rp 6.000 / kg • Dibilas bersih', 6000, 'kg', Icons.hardware),
-    ('E-Waste Kecil', 'Rp 4.000 / kg • Kabel, charger, HP lama', 4000, 'kg', Icons.devices_other),
-  ];
 
   // nama, jam, sisa slot, ikon, jam selesai (untuk cek slot yang sudah lewat)
   static const _slots = [
@@ -248,17 +248,19 @@ class _PesananScreenState extends State<PesananScreen> {
   }
 
   void _tambahKategori() {
-    final tersedia = _kategoriLain.where((k) => !_items.any((e) => e.nama == k.$1)).toList();
+    // Semua jenis di katalog yang belum ada di daftar pesanan, termasuk jenis awal yang sudah dihapus.
+    final tersedia = _katalog.where((k) => !_items.any((e) => e.nama == k.$1)).toList();
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
       constraints: const BoxConstraints(maxWidth: 560),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Tambah Kategori Lain', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+      builder: (ctx) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .7),
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 0, 20, 20), children: [
+          const Text('Tambah Jenis Sampah', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          if (tersedia.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('Semua kategori sudah ditambahkan')),
+          if (tersedia.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('Semua jenis sampah sudah ditambahkan')),
           for (final k in tersedia)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -267,7 +269,7 @@ class _PesananScreenState extends State<PesananScreen> {
               subtitle: Text(k.$2),
               trailing: const Icon(Icons.add_circle_outline, color: kGreen),
               onTap: () {
-                setState(() => _items.add(_Item(k.$1, k.$2, k.$3, 1, k.$4, k.$5)));
+                setState(() => _items.add(_Item(k.$1, k.$2, k.$3, 1, k.$4, k.$5))); // jenis yang ditambah mulai dari 1
                 Navigator.pop(ctx);
               },
             ),
@@ -275,7 +277,6 @@ class _PesananScreenState extends State<PesananScreen> {
       ),
     );
   }
-
   // ---------- Tab Pesan Baru / Pesanan Saya ----------
   Widget _tabBar() => ValueListenableBuilder<List<Pesanan>>(
         valueListenable: pesananList,

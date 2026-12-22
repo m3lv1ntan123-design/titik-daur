@@ -62,11 +62,7 @@ class _PetaScreenState extends State<PetaScreen> {
             fillColor: Colors.white,
             prefixIcon: const Icon(Icons.search),
             suffixIcon: _q.isEmpty
-                ? IconButton(
-                    tooltip: 'Pencarian suara',
-                    icon: const Icon(Icons.mic_none, color: kGreen),
-                    onPressed: () => _info('Pencarian suara belum tersedia di versi ini'),
-                  )
+                ? null
                 : IconButton(
                     tooltip: 'Hapus pencarian',
                     icon: const Icon(Icons.close),
