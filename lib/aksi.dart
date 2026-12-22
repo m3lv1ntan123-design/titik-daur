@@ -650,27 +650,35 @@ class _SetorSheet extends StatefulWidget {
 
 class _SetorSheetState extends State<_SetorSheet> {
   late final List<Tarif> _opsi = _hitungOpsi();
-  late Tarif _jenis = _opsi.first;
-  double? _kg = 5; // null = isian jumlah belum valid
-  int get _total => _kg == null ? 0 : (_jenis.harga * _kg!).round();
+  // jenis terpilih -> jumlah (null = isian belum valid)
+  late final Map<Tarif, double?> _pilih = {_opsi.first: 5};
 
   List<Tarif> _hitungOpsi() {
     final d = kategoriDiterima(widget.l);
     return d.isEmpty ? [kTarif.first] : d;
   }
 
+  int _subtotal(Tarif t, double? kg) => kg == null ? 0 : (t.harga * kg).round();
+  int get _total => _pilih.entries.fold(0, (s, e) => s + _subtotal(e.key, e.value));
+  bool get _valid => _pilih.isNotEmpty && _pilih.values.every((v) => v != null);
+
   void _konfirmasi() {
-    final jumlah = _kg;
-    if (jumlah == null) return;
+    if (!_valid) return;
     final total = _total;
     final levelLama = infoLevel(kgTotal.value).no;
-    final kg = _jenis.unit == 'kg' ? jumlah : 0.0; // liter (minyak jelantah) tidak dihitung sebagai kg
+    var kg = 0.0; // liter (minyak jelantah) tidak dihitung sebagai kg
+    final baru = <(String, String, int)>[];
+    for (final e in _pilih.entries) {
+      final t = e.key, jumlah = e.value!;
+      if (t.unit == 'kg') kg += jumlah;
+      baru.add((widget.l.nama, 'Setor ${kgRingkas(jumlah)} ${t.unit} ${t.nama}', _subtotal(t, jumlah)));
+    }
     saldo.value += total;
     poinBumi.value += total ~/ 838;
     kgTabungan.value += kg;
     kgTotal.value += kg;
     kgBulanIni.value += kg;
-    riwayat.value = [(widget.l.nama, 'Setor ${kgRingkas(jumlah)} ${_jenis.unit} ${_jenis.nama}', total), ...riwayat.value];
+    riwayat.value = [...baru.reversed, ...riwayat.value];
     final lv = infoLevel(kgTotal.value);
     final m = ScaffoldMessenger.of(context);
     Navigator.pop(context);
@@ -689,21 +697,44 @@ class _SetorSheetState extends State<_SetorSheet> {
         const Text('Setor Sampah', style: _judul),
         Text(widget.l.nama, style: const TextStyle(color: kMuted)),
         const SizedBox(height: 16),
-        const Text('Jenis sampah (sesuai yang diterima lokasi ini)', style: _bold),
+        const Text('Jenis sampah (boleh pilih lebih dari satu)', style: _bold),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final t in _opsi)
-            ChoiceChip(
+            FilterChip(
               label: Text('${t.nama} • ${rp(t.harga)}/${t.unit}'),
-              selected: _jenis == t,
+              selected: _pilih.containsKey(t),
               selectedColor: kMint,
-              onSelected: (_) => setState(() => _jenis = t),
+              onSelected: (on) => setState(() {
+                if (on) {
+                  _pilih[t] = 1;
+                } else {
+                  _pilih.remove(t);
+                }
+              }),
             ),
         ]),
         const SizedBox(height: 16),
-        const Text('Perkiraan jumlah (ketik angka atau pakai tombol + / -)', style: _bold),
-        const SizedBox(height: 8),
-        QtyInput(value: _kg, unit: _jenis.unit, min: 0.5, max: 500, desimal: true, onChanged: (v) => setState(() => _kg = v)),
+        if (_pilih.isEmpty)
+          const Text('Pilih minimal satu jenis sampah', style: TextStyle(color: kMuted))
+        else ...[
+          const Text('Perkiraan jumlah (ketik angka atau pakai tombol + / -)', style: _bold),
+          for (final e in _pilih.entries) ...[
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: Text(e.key.nama, style: _bold)),
+              QtyInput(
+                key: ValueKey(e.key.nama),
+                value: e.value,
+                unit: e.key.unit,
+                min: 0.5,
+                max: 500,
+                desimal: true,
+                onChanged: (v) => setState(() => _pilih[e.key] = v),
+              ),
+            ]),
+          ],
+        ],
         const SizedBox(height: 12),
         Panel(
           color: kMint,
@@ -713,7 +744,7 @@ class _SetorSheetState extends State<_SetorSheet> {
           ]),
         ),
         const SizedBox(height: 16),
-        FilledButton(onPressed: _kg == null ? null : _konfirmasi, child: const Text('Konfirmasi Setor')),
+        FilledButton(onPressed: _valid ? _konfirmasi : null, child: const Text('Konfirmasi Setor')),
       ]),
     );
   }
