@@ -159,32 +159,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 const Icon(Icons.arrow_forward, size: 20),
               ]),
             ),
-            gap,
-            const Row(children: [
-              Expanded(child: Divider()),
-              Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('atau masuk dengan', style: TextStyle(color: kMuted))),
-              Expanded(child: Divider()),
-            ]),
-            gap,
-            Row(children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _masuk,
-                  icon: const Icon(Icons.g_mobiledata, size: 30),
-                  label: const Text('Lanjutkan Akun Google'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Material(
-                color: kMint,
-                borderRadius: BorderRadius.circular(14),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: _masuk,
-                  child: const SizedBox(width: 64, height: 52, child: Icon(Icons.fingerprint, color: kGreen)),
-                ),
-              ),
-            ]),
           ]),
         ),
       );

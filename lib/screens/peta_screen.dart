@@ -98,19 +98,12 @@ class _PetaScreenState extends State<PetaScreen> {
     ]);
   }
 
-  Widget _tombolPeta() => Column(children: [
-        FloatingActionButton.extended(
-          heroTag: 'ai', backgroundColor: kGreen, foregroundColor: Colors.white,
-          onPressed: () => _info('Deteksi AI akan hadir di versi berikutnya'),
-          icon: const Icon(Icons.photo_camera_outlined), label: const Text('Deteksi AI'),
-        ),
-        const SizedBox(height: 10),
-        FloatingActionButton.small(
-          heroTag: 'gps', backgroundColor: Colors.white,
-          onPressed: () => _info('Lokasi Anda: Tebet, Jakarta Selatan'),
-          child: const Icon(Icons.my_location, color: kGreen),
-        ),
-      ]);
+  Widget _tombolPeta() => FloatingActionButton.small(
+        heroTag: 'gps',
+        backgroundColor: Colors.white,
+        onPressed: () => _info('Lokasi Anda: Tebet, Jakarta Selatan'),
+        child: const Icon(Icons.my_location, color: kGreen),
+      );
 
   Widget _kartu(Lokasi l, bool aktif) => Padding(
         key: _keys.putIfAbsent(l.nama, () => GlobalKey()),
