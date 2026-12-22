@@ -21,6 +21,20 @@ const _favoritAwal = {'Bank Sampah Maju Jaya', 'TPS 3R Berkah Alam', 'Bank Sampa
 List<(String, String, int)> _riwayatAwal() => [
     ];
 
+/// Notifikasi (ikon, judul, isi, waktu). Awalnya kosong, bertambah saat ada kejadian.
+final notifikasi = ValueNotifier<List<(IconData, String, String, DateTime)>>([]);
+
+void tambahNotif(IconData ikon, String judul, String isi) =>
+    notifikasi.value = [(ikon, judul, isi, DateTime.now()), ...notifikasi.value];
+
+String _waktuNotif(DateTime t) {
+  final d = DateTime.now().difference(t);
+  if (d.inMinutes < 1) return 'Baru saja';
+  if (d.inHours < 1) return '${d.inMinutes} menit lalu';
+  if (d.inDays < 1) return '${d.inHours} jam lalu';
+  return '${d.inDays} hari lalu';
+}
+
 /// Satu saldo untuk seluruh aplikasi: tampil sebagai "Saldo Tabungan" di Beranda dan "Dompet Hijau" di Profil.
 final saldo = ValueNotifier<int>(_saldoAwal);
 final namaPengguna = ValueNotifier<String>(_namaAwal);
@@ -98,13 +112,18 @@ class Pesanan {
 
 final pesananList = ValueNotifier<List<Pesanan>>([]);
 
-void tambahPesanan(Pesanan p) => pesananList.value = [p, ...pesananList.value];
+void tambahPesanan(Pesanan p) {
+  pesananList.value = [p, ...pesananList.value];
+  tambahNotif(Icons.receipt_long_outlined, 'Pesanan diterima', 'Pesanan ${p.kode} menunggu penjemputan');
+}
 
 /// Majukan status (simulasi). Saat selesai: hasil masuk Dompet Hijau, kg daur ulang bertambah.
 void majuStatusPesanan(Pesanan p) {
   if (p.status >= 2) return;
   p.status++;
+  if (p.status == 1) tambahNotif(Icons.local_shipping_outlined, 'Mitra dalam perjalanan', 'Pesanan ${p.kode} sedang dijemput');
   if (p.status == 2) {
+    tambahNotif(Icons.monetization_on_outlined, 'Penjemputan selesai', '${rp(p.total)} masuk Dompet Hijau, +${p.poin} Poin Bumi (${p.kode})');
     saldo.value += p.total;
     poinBumi.value += p.poin;
     kgTotal.value += p.kg;
@@ -196,6 +215,7 @@ void resetSemuaData() {
   pesananList.value = [];
   voucherSaya.value = [];
   laporanSaya.value = [];
+  notifikasi.value = [];
   _pin = null;
   _notifWa = true;
   _notifEmail = true;
@@ -679,6 +699,7 @@ class _SetorSheetState extends State<_SetorSheet> {
     kgTotal.value += kg;
     kgBulanIni.value += kg;
     riwayat.value = [...baru.reversed, ...riwayat.value];
+    tambahNotif(Icons.check_circle_outline, 'Setoran berhasil', 'Setor di ${widget.l.nama}, saldo bertambah ${rp(total)}');
     final lv = infoLevel(kgTotal.value);
     final m = ScaffoldMessenger.of(context);
     Navigator.pop(context);
@@ -909,28 +930,32 @@ class _NotifSheet extends StatelessWidget {
   const _NotifSheet();
 
   @override
-  Widget build(BuildContext context) {
-    const data = [
-      (Icons.check_circle_outline, 'Setoran berhasil', 'Setor 14 kg Plastik & Kertas di Bank Sampah Maju Jaya', 'Kemarin'),
-      (Icons.monetization_on_outlined, 'Poin Bumi bertambah', 'Kamu mendapat +120 Poin Bumi dari penjemputan truk', '3 hari lalu'),
-      (Icons.lightbulb_outline, 'Tips baru', 'Lipat kardus sebelum disetor agar lebih mudah ditimbang', '1 minggu lalu'),
-    ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Notifikasi', style: _judul),
-        const SizedBox(height: 8),
-        for (final n in data)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: CircleAvatar(backgroundColor: kMint, child: Icon(n.$1, color: kGreen)),
-            title: Text(n.$2, style: _bold),
-            subtitle: Text(n.$3),
-            trailing: Text(n.$4, style: const TextStyle(color: kMuted, fontSize: 11)),
-          ),
-      ]),
-    );
-  }
+  Widget build(BuildContext context) => ValueListenableBuilder<List<(IconData, String, String, DateTime)>>(
+        valueListenable: notifikasi,
+        builder: (ctx, list, __) => ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .7),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text('Notifikasi', style: _judul)),
+            if (list.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(28),
+                child: Center(child: Text('Belum ada notifikasi.', textAlign: TextAlign.center, style: TextStyle(color: kMuted))),
+              ),
+            Flexible(
+              child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 0, 20, 20), children: [
+                for (final n in list)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(backgroundColor: kMint, child: Icon(n.$1, color: kGreen)),
+                    title: Text(n.$2, style: _bold),
+                    subtitle: Text(n.$3),
+                    trailing: Text(_waktuNotif(n.$4), style: const TextStyle(color: kMuted, fontSize: 11)),
+                  ),
+              ]),
+            ),
+          ]),
+        ),
+      );
 }
 
 class _PengaturanSheet extends StatefulWidget {
