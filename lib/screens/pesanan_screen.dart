@@ -89,6 +89,18 @@ class _PesananScreenState extends State<PesananScreen> {
 
   /// Slot ke-[i] hari ini sudah lewat (jam sekarang melewati jam selesai slot).
   bool _slotLewat(int i) => DateTime.now().hour >= _slots[i].$5;
+  // kapasitas awal per slot (urutan sama dengan _slots)
+  static const _kapasitas = [2, 3, 5];
+
+  /// Jumlah pesanan yang sudah memakai slot ke-[i] pada tanggal yang dipilih.
+  int _terpakai(int i) {
+    final tgl = _tgl(_tanggal);
+    final slot = '${_slots[i].$1}, ${_slots[i].$2}';
+    return pesananList.value.where((p) => p.tanggal == tgl && p.slot == slot).length;
+  }
+
+  int _sisa(int i) => _kapasitas[i] - _terpakai(i);
+  bool _penuh(int i) => _sisa(i) <= 0;
 
   /// Semua slot hari ini sudah lewat = hari ini tidak bisa dipilih lagi (di luar jam layanan).
   bool get _hariIniTutup => [for (var i = 0; i < _slots.length; i++) _slotLewat(i)].every((e) => e);
@@ -152,6 +164,7 @@ class _PesananScreenState extends State<PesananScreen> {
       setState(() => _step = 1);
     } else if (_step == 1) {
       if (_alamat.trim().isEmpty) return _info('Alamat penjemputan wajib diisi');
+      if (_penuh(_slot)) return _info('Slot ini sudah penuh, pilih slot lain');
       if (_lewat(_slot)) {
         // Waktu terus berjalan selama user mengisi form: slot yang tadi dipilih bisa saja sudah lewat.
         _cekJadwal();
@@ -556,37 +569,39 @@ class _PesananScreenState extends State<PesananScreen> {
 
   Widget _slotTile(int i) {
     final s = _slots[i];
-    final on = _slot == i;
-    final lewat = _lewat(i);
+    final penuh = _penuh(i);
+    final mati = _lewat(i) || penuh;
+    final on = _slot == i && !mati;
     return Opacity(
-      opacity: lewat ? .5 : 1,
+      opacity: mati ? .5 : 1,
       child: GestureDetector(
-        onTap: lewat ? null : () => setState(() => _slot = i),
+        onTap: mati ? null : () => setState(() => _slot = i),
         child: Container(
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: on && !lewat ? kGreen : kField, borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: on ? kGreen : kField, borderRadius: BorderRadius.circular(14)),
           child: Row(children: [
-            Icon(s.$4, color: on && !lewat ? Colors.white : kMuted),
+            Icon(s.$4, color: on ? Colors.white : kMuted),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(s.$1, style: TextStyle(fontWeight: FontWeight.bold, color: on && !lewat ? Colors.white : kInk)),
-                Text(s.$2, style: TextStyle(fontSize: 12, color: on && !lewat ? Colors.white70 : kMuted)),
+                Text(s.$1, style: TextStyle(fontWeight: FontWeight.bold, color: on ? Colors.white : kInk)),
+                Text(s.$2, style: TextStyle(fontSize: 12, color: on ? Colors.white70 : kMuted)),
               ]),
             ),
-            if (lewat)
+            if (_lewat(i))
               const Pill('Sudah lewat', bg: Colors.black12, fg: kMuted)
+            else if (penuh)
+              const Pill('Penuh', bg: Colors.black12, fg: kMuted)
             else if (on)
               const Pill('Dipilih', bg: Colors.white24, fg: Colors.white, icon: Icons.check)
             else
-              Pill(s.$3, bg: kMint),
+              Pill('Sisa ${_sisa(i)} Slot', bg: kMint),
           ]),
         ),
       ),
     );
   }
-
   // ---------- Isi tiap tahap ----------
   Widget _tahap1(bool wide) {
     final kiri = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -813,7 +828,7 @@ class _PesananScreenState extends State<PesananScreen> {
               _bannerAktif(),
               _stepper(),
               gap,
-              if (_step == 0) _tahap1(wide) else if (_step == 1) _tahap2(wide) else _tahap3(wide),
+              if (_step == 0) _tahap1(wide) else if (_step == 1) _tahap2(wide) else _tahap3(wide), 
             ],
           ]),
         ),
