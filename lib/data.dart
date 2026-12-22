@@ -1,4 +1,28 @@
-/// Model + data contoh (dummy). Belum memakai database/server.
+/// Model + data contoh (dummy). Belum memakai database/serve
+import 'package:flutter/material.dart';
+
+/// Tarif per jenis sampah. Harga per kg (minyak jelantah per liter).
+/// [kunci] dicocokkan dengan tag lokasi di [Lokasi.tags].
+class Tarif {
+  final String kunci, nama, ket, unit;
+  final int harga;
+  final IconData ikon;
+  const Tarif(this.kunci, this.nama, this.ket, this.harga, this.unit, this.ikon);
+}
+
+const kTarif = <Tarif>[
+  Tarif('Plastik', 'Plastik', 'Botol & Cup', 3500, 'kg', Icons.local_drink_outlined),
+  Tarif('Kertas', 'Kertas', 'HVS & Koran', 2000, 'kg', Icons.description_outlined),
+  Tarif('Kardus', 'Kardus', 'Karton tebal', 2500, 'kg', Icons.inventory_2_outlined),
+  Tarif('Logam', 'Logam', 'Besi & Kaleng', 6000, 'kg', Icons.hardware),
+  Tarif('Kaca', 'Kaca', 'Botol & pecahan kaca', 1500, 'kg', Icons.wine_bar_outlined),
+  Tarif('E-Waste', 'E-Waste', 'Kabel, charger, HP lama', 4000, 'kg', Icons.devices_other),
+  Tarif('Minyak', 'Minyak Jelantah', 'Jeriken tertutup', 7000, 'liter', Icons.oil_barrel_outlined),
+];
+
+/// Jenis sampah yang diterima sebuah lokasi, diambil dari tag lokasi itu.
+List<Tarif> kategoriDiterima(Lokasi l) => [for (final t in kTarif) if (l.tags.any((x) => x.contains(t.kunci))) t];
+
 class Lokasi {
   final String nama, alamat, jam, foto;
   final double km, rating;

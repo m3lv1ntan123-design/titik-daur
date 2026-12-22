@@ -111,16 +111,19 @@ class DetailScreen extends StatelessWidget {
       ]),
     );
 
+    final diterima = kategoriDiterima(l);
     final tarif = Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _judul(Icons.recycling, 'Menerima & Tarif Setor', ket: 'Per kilogram'),
-        _tarif('Plastik', 'Botol & Cup', 'Rp 3.500', Icons.local_drink_outlined),
-        const SizedBox(height: 8),
-        _tarif('Kertas', 'HVS & Koran', 'Rp 2.000', Icons.description_outlined),
-        const SizedBox(height: 8),
-        _tarif('Kardus', 'Karton tebal', 'Rp 2.500', Icons.inventory_2_outlined),
-        const SizedBox(height: 8),
-        _tarif('Logam', 'Besi & Kaleng', 'Rp 6.000', Icons.hardware),
+        _judul(Icons.recycling, 'Menerima & Tarif Setor', ket: 'Per kg (jelantah per liter)'),
+        for (var i = 0; i < diterima.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
+          _tarif(
+            diterima[i].nama,
+            diterima[i].ket,
+            'Rp ${angka(diterima[i].harga)}${diterima[i].unit == 'liter' ? ' / liter' : ''}',
+            diterima[i].ikon,
+          ),
+        ],
       ]),
     );
 

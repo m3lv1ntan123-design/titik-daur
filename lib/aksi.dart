@@ -649,28 +649,35 @@ class _SetorSheet extends StatefulWidget {
 }
 
 class _SetorSheetState extends State<_SetorSheet> {
-  String _jenis = 'Plastik';
-  double? _kg = 5; // null = isian berat belum valid
-  int get _total => _kg == null ? 0 : (_tarif[_jenis]! * _kg!).round();
+  late final List<Tarif> _opsi = _hitungOpsi();
+  late Tarif _jenis = _opsi.first;
+  double? _kg = 5; // null = isian jumlah belum valid
+  int get _total => _kg == null ? 0 : (_jenis.harga * _kg!).round();
+
+  List<Tarif> _hitungOpsi() {
+    final d = kategoriDiterima(widget.l);
+    return d.isEmpty ? [kTarif.first] : d;
+  }
 
   void _konfirmasi() {
-    final kg = _kg;
-    if (kg == null) return;
+    final jumlah = _kg;
+    if (jumlah == null) return;
     final total = _total;
     final levelLama = infoLevel(kgTotal.value).no;
+    final kg = _jenis.unit == 'kg' ? jumlah : 0.0; // liter (minyak jelantah) tidak dihitung sebagai kg
     saldo.value += total;
     poinBumi.value += total ~/ 838;
     kgTabungan.value += kg;
     kgTotal.value += kg;
     kgBulanIni.value += kg;
-    riwayat.value = [(widget.l.nama, 'Setor ${kgRingkas(kg)} kg $_jenis', total), ...riwayat.value];
+    riwayat.value = [(widget.l.nama, 'Setor ${kgRingkas(jumlah)} ${_jenis.unit} ${_jenis.nama}', total), ...riwayat.value];
     final lv = infoLevel(kgTotal.value);
     final m = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     m.showSnackBar(SnackBar(
       content: Text(lv.no > levelLama
           ? 'Selamat! Naik ke Level ${lv.no} (${lv.nama}). Saldo bertambah ${rp(total)}'
-          : 'Setoran dicatat! Saldo bertambah ${rp(total)}, +${kgRingkas(kg)} kg terdaur'),
+          : 'Setoran dicatat! Saldo bertambah ${rp(total)}${kg > 0 ? ', +${kgRingkas(kg)} kg terdaur' : ''}'),
     ));
   }
 
@@ -682,21 +689,21 @@ class _SetorSheetState extends State<_SetorSheet> {
         const Text('Setor Sampah', style: _judul),
         Text(widget.l.nama, style: const TextStyle(color: kMuted)),
         const SizedBox(height: 16),
-        const Text('Jenis sampah', style: _bold),
+        const Text('Jenis sampah (sesuai yang diterima lokasi ini)', style: _bold),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final j in _tarif.keys)
+          for (final t in _opsi)
             ChoiceChip(
-              label: Text('$j • ${rp(_tarif[j]!)}/kg'),
-              selected: _jenis == j,
+              label: Text('${t.nama} • ${rp(t.harga)}/${t.unit}'),
+              selected: _jenis == t,
               selectedColor: kMint,
-              onSelected: (_) => setState(() => _jenis = j),
+              onSelected: (_) => setState(() => _jenis = t),
             ),
         ]),
         const SizedBox(height: 16),
-        const Text('Perkiraan berat (ketik angka atau pakai tombol + / -)', style: _bold),
+        const Text('Perkiraan jumlah (ketik angka atau pakai tombol + / -)', style: _bold),
         const SizedBox(height: 8),
-        QtyInput(value: _kg, unit: 'kg', min: 0.5, max: 500, desimal: true, onChanged: (v) => setState(() => _kg = v)),
+        QtyInput(value: _kg, unit: _jenis.unit, min: 0.5, max: 500, desimal: true, onChanged: (v) => setState(() => _kg = v)),
         const SizedBox(height: 12),
         Panel(
           color: kMint,
