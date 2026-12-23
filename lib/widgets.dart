@@ -334,8 +334,8 @@ class _FakeMapState extends State<FakeMap> with TickerProviderStateMixin {
     final tx = (_view.width / 2 - px * s).clamp(math.min(_view.width - w * s, 0.0), 0.0).toDouble();
     final ty = (_view.height / 2 - py * s).clamp(math.min(_view.height - h * s, 0.0), 0.0).toDouble();
     return Matrix4.identity()
-      ..translate(tx, ty)
-      ..scale(s);
+      ..translateByDouble(tx, ty, 0, 1)
+      ..scaleByDouble(s, s, s, 1);
   }
 
   @override
