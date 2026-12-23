@@ -4,7 +4,6 @@ import 'data.dart';
 import 'screens/detail_screen.dart';
 import 'theme.dart';
 import 'aksi.dart';
-import 'dart:typed_data';
 import 'dart:math' as math;
 /// Indeks tab aktif (0 Beranda, 1 Peta, 2 Pesanan, 3 Profil).
 final navIndex = ValueNotifier<int>(0);

@@ -6,7 +6,6 @@ import 'theme.dart';
 import 'widgets.dart';
 import 'screens/login_screen.dart';
 import 'package:flutter/services.dart';
-import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 /// Data bersama (state sederhana tanpa database, hilang saat aplikasi di-restart).
 /// Nilai awal data contoh. Dipakai saat aplikasi dibuka dan saat [resetSemuaData] dipanggil.
