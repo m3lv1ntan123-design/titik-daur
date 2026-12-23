@@ -18,8 +18,14 @@ const _namaAwal = 'Melvin Tan';
 const _lokasiAwal = 'Tebet, Jakarta Selatan';
 const _kontakAwal = 'melvin.tan@gmail.com';
 const _favoritAwal = {'Bank Sampah Maju Jaya', 'TPS 3R Berkah Alam', 'Bank Sampah Sejahtera 08'};
-List<(String, String, int)> _riwayatAwal() => [
-    ];
+List<(String, String, int)> _riwayatAwal() => [];
+
+/// Satu saldo untuk seluruh aplikasi: tampil sebagai "Saldo Tabungan" di Beranda dan "Dompet Hijau" di Profil.
+final saldo = ValueNotifier<int>(_saldoAwal);
+final namaPengguna = ValueNotifier<String>(_namaAwal);
+final lokasiPengguna = ValueNotifier<String>(_lokasiAwal);
+final kontakPengguna = ValueNotifier<String>(_kontakAwal); // email atau nomor WhatsApp dari form Login
+final riwayat = ValueNotifier<List<(String, String, int)>>(_riwayatAwal());
 
 /// Notifikasi (ikon, judul, isi, waktu). Awalnya kosong, bertambah saat ada kejadian.
 final notifikasi = ValueNotifier<List<(IconData, String, String, DateTime)>>([]);
@@ -34,13 +40,6 @@ String _waktuNotif(DateTime t) {
   if (d.inDays < 1) return '${d.inHours} jam lalu';
   return '${d.inDays} hari lalu';
 }
-
-/// Satu saldo untuk seluruh aplikasi: tampil sebagai "Saldo Tabungan" di Beranda dan "Dompet Hijau" di Profil.
-final saldo = ValueNotifier<int>(_saldoAwal);
-final namaPengguna = ValueNotifier<String>(_namaAwal);
-final lokasiPengguna = ValueNotifier<String>(_lokasiAwal);
-final kontakPengguna = ValueNotifier<String>(_kontakAwal); // email atau nomor WhatsApp dari form Login
-final riwayat = ValueNotifier<List<(String, String, int)>>(_riwayatAwal());
 
 /// Statistik daur ulang (bertambah saat setor sampah).
 final kgTabungan = ValueNotifier<double>(_kgTabunganAwal); // Total Daur Ulang di kartu saldo (Beranda)
@@ -121,14 +120,16 @@ void tambahPesanan(Pesanan p) {
 void majuStatusPesanan(Pesanan p) {
   if (p.status >= 2) return;
   p.status++;
-  if (p.status == 1) tambahNotif(Icons.local_shipping_outlined, 'Mitra dalam perjalanan', 'Pesanan ${p.kode} sedang dijemput');
+  if (p.status == 1) {
+    tambahNotif(Icons.local_shipping_outlined, 'Mitra dalam perjalanan', 'Pesanan ${p.kode} sedang dijemput');
+  }
   if (p.status == 2) {
-    tambahNotif(Icons.monetization_on_outlined, 'Penjemputan selesai', '${rp(p.total)} masuk Dompet Hijau, +${p.poin} Poin Bumi (${p.kode})');
     saldo.value += p.total;
     poinBumi.value += p.poin;
     kgTotal.value += p.kg;
     kgBulanIni.value += p.kg;
     riwayat.value = [('Penjemputan Truk Titik Daur', 'Setor ${p.kg} kg • ${p.kode}', p.total), ...riwayat.value];
+    tambahNotif(Icons.monetization_on_outlined, 'Penjemputan selesai', '${rp(p.total)} masuk Dompet Hijau, +${p.poin} Poin Bumi (${p.kode})');
   }
   pesananList.value = [...pesananList.value];
 }
@@ -136,6 +137,7 @@ void majuStatusPesanan(Pesanan p) {
 void batalkanPesanan(Pesanan p) {
   if (p.status != 0) return;
   p.status = 3;
+  tambahNotif(Icons.cancel_outlined, 'Pesanan dibatalkan', 'Pesanan ${p.kode} dibatalkan');
   pesananList.value = [...pesananList.value];
 }
 
@@ -211,11 +213,11 @@ void resetSemuaData() {
   lokasiPengguna.value = _lokasiAwal;
   kontakPengguna.value = _kontakAwal;
   riwayat.value = _riwayatAwal();
+  notifikasi.value = [];
   favorit.value = {..._favoritAwal};
   pesananList.value = [];
   voucherSaya.value = [];
   laporanSaya.value = [];
-  notifikasi.value = [];
   _pin = null;
   _notifWa = true;
   _notifEmail = true;
@@ -275,6 +277,7 @@ Future<void> tukarVoucher(BuildContext context, Voucher v) async {
   poinBumi.value -= v.biaya;
   final kode = 'VC-${DateTime.now().millisecondsSinceEpoch % 900000 + 100000}';
   voucherSaya.value = [VoucherMilik(v.nama, kode, v.biaya, v.ikon, DateTime.now()), ...voucherSaya.value];
+  tambahNotif(Icons.card_giftcard, 'Voucher berhasil ditukar', '${v.nama} ditukar dengan ${angka(v.biaya)} poin. Kode: $kode');
   m.showSnackBar(SnackBar(
     content: Text('${v.nama} berhasil ditukar! Kode: $kode'),
     action: SnackBarAction(label: 'Lihat', onPressed: () => voucherSayaSheet(context)),
@@ -523,7 +526,7 @@ void sertifikat(BuildContext context) {
             Text('atas kontribusi mendaur ulang ${kgText(kgTotal.value)} kg sampah', textAlign: TextAlign.center),
           ]),
         ),
-        const SizedBox(height: 16), 
+        const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: () {
             Navigator.pop(ctx);
@@ -701,6 +704,9 @@ class _SetorSheetState extends State<_SetorSheet> {
     riwayat.value = [...baru.reversed, ...riwayat.value];
     tambahNotif(Icons.check_circle_outline, 'Setoran berhasil', 'Setor di ${widget.l.nama}, saldo bertambah ${rp(total)}');
     final lv = infoLevel(kgTotal.value);
+    if (lv.no > levelLama) {
+      tambahNotif(Icons.workspace_premium_outlined, 'Naik level!', 'Kamu naik ke Level ${lv.no} (${lv.nama})');
+    }
     final m = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     m.showSnackBar(SnackBar(
@@ -804,6 +810,7 @@ class _TarikSheetState extends State<_TarikSheet> {
     if (!mounted) return;
     widget.sumber.value -= n;
     riwayat.value = [('Tarik Saldo ke $_tujuan', 'Diproses', -n), ...riwayat.value];
+    tambahNotif(Icons.payments_outlined, 'Penarikan diproses', 'Tarik saldo ${rp(n)} ke $_tujuan sedang diproses');
     final m = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     m.showSnackBar(SnackBar(content: Text('Penarikan ${rp(n)} ke $_tujuan diproses')));
@@ -863,6 +870,7 @@ class _DonasiSheetState extends State<_DonasiSheet> {
     if (!mounted) return;
     widget.sumber.value -= o.$2;
     riwayat.value = [('Donasi ${o.$1}', 'Terima kasih sudah peduli', -o.$2), ...riwayat.value];
+    tambahNotif(Icons.volunteer_activism_outlined, 'Donasi terkirim', 'Donasi ${rp(o.$2)} untuk ${o.$1}. Terima kasih sudah peduli!');
     final m = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     m.showSnackBar(SnackBar(content: Text('Donasi ${rp(o.$2)} untuk ${o.$1} terkirim')));
@@ -939,7 +947,7 @@ class _NotifSheet extends StatelessWidget {
             if (list.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(28),
-                child: Center(child: Text('Belum ada notifikasi.', textAlign: TextAlign.center, style: TextStyle(color: kMuted))),
+                child: Center(child: Text('Belum ada notifikasi.', style: TextStyle(color: kMuted))),
               ),
             Flexible(
               child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 0, 20, 20), children: [
