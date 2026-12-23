@@ -6,7 +6,8 @@ import 'theme.dart';
 import 'widgets.dart';
 import 'screens/login_screen.dart';
 import 'package:flutter/services.dart';
-
+import 'dart:typed_data';
+import 'package:image_picker/image_picker.dart';
 /// Data bersama (state sederhana tanpa database, hilang saat aplikasi di-restart).
 /// Nilai awal data contoh. Dipakai saat aplikasi dibuka dan saat [resetSemuaData] dipanggil.
 const _saldoAwal = 0;
@@ -23,6 +24,7 @@ List<(String, String, int)> _riwayatAwal() => [];
 /// Satu saldo untuk seluruh aplikasi: tampil sebagai "Saldo Tabungan" di Beranda dan "Dompet Hijau" di Profil.
 final saldo = ValueNotifier<int>(_saldoAwal);
 final namaPengguna = ValueNotifier<String>(_namaAwal);
+final fotoProfil = ValueNotifier<Uint8List?>(null); // foto profil dari kamera atau galeri (null = ikon bawaan)
 final lokasiPengguna = ValueNotifier<String>(_lokasiAwal);
 final kontakPengguna = ValueNotifier<String>(_kontakAwal); // email atau nomor WhatsApp dari form Login
 final riwayat = ValueNotifier<List<(String, String, int)>>(_riwayatAwal());
@@ -210,6 +212,7 @@ void resetSemuaData() {
   kgTotal.value = _kgTotalAwal;
   kgBulanIni.value = _kgBulanIniAwal;
   namaPengguna.value = _namaAwal;
+  fotoProfil.value = null;
   lokasiPengguna.value = _lokasiAwal;
   kontakPengguna.value = _kontakAwal;
   riwayat.value = _riwayatAwal();
@@ -462,6 +465,77 @@ void tampilNotifikasi(BuildContext context) => _sheet(context, (_) => const _Not
 void pengaturanAkun(BuildContext context) => _sheet(context, (_) => const _PengaturanSheet());
 
 void editProfil(BuildContext context) => _sheet(context, (_) => const _EditProfilSheet());
+
+/// Pilih sumber foto profil: kamera, galeri, atau hapus foto.
+void gantiFotoProfil(BuildContext context) => _sheet(context, (_) => const _FotoProfilSheet());
+
+Future<void> _ambilFoto(BuildContext ctx, ImageSource src) async {
+  final m = ScaffoldMessenger.of(ctx);
+  Navigator.pop(ctx); // tutup lembar pilihan sumber
+  try {
+    final f = await ImagePicker().pickImage(source: src, maxWidth: 800, maxHeight: 800, imageQuality: 85);
+    if (f == null) return;
+    final n = f.name.toLowerCase();
+    if (src == ImageSource.gallery && !(n.endsWith('.jpg') || n.endsWith('.jpeg') || n.endsWith('.png'))) {
+      m.showSnackBar(const SnackBar(content: Text('Format foto harus JPG atau PNG')));
+      return;
+    }
+    final bytes = await f.readAsBytes();
+    if (bytes.length > 5 * 1024 * 1024) {
+      m.showSnackBar(const SnackBar(content: Text('Ukuran foto maksimal 5 MB')));
+      return;
+    }
+    fotoProfil.value = bytes;
+    m.showSnackBar(const SnackBar(content: Text('Foto profil diperbarui')));
+  } catch (_) {
+    m.showSnackBar(SnackBar(
+      content: Text(src == ImageSource.camera
+          ? 'Kamera tidak bisa dibuka. Pastikan izin kamera diberikan, atau pilih dari galeri.'
+          : 'Foto tidak bisa dibuka. Coba pilih foto lain.'),
+    ));
+  }
+}
+
+class _FotoProfilSheet extends StatelessWidget {
+  const _FotoProfilSheet();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Foto Profil', style: _judul),
+          const SizedBox(height: 8),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const IconBox(Icons.photo_camera_outlined, size: 44),
+            title: const Text('Ambil foto', style: _bold),
+            subtitle: const Text('Buka kamera'),
+            onTap: () => _ambilFoto(context, ImageSource.camera),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const IconBox(Icons.photo_library_outlined, size: 44),
+            title: const Text('Pilih dari galeri', style: _bold),
+            subtitle: const Text('JPG atau PNG, maksimal 5 MB'),
+            onTap: () => _ambilFoto(context, ImageSource.gallery),
+          ),
+          ValueListenableBuilder<Uint8List?>(
+            valueListenable: fotoProfil,
+            builder: (ctx, f, __) => f == null
+                ? const SizedBox.shrink()
+                : ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const CircleAvatar(radius: 22, backgroundColor: Color(0xFFFFE0E0), child: Icon(Icons.delete_outline, color: Colors.red)),
+                    title: const Text('Hapus foto', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
+                    onTap: () {
+                      fotoProfil.value = null;
+                      Navigator.pop(ctx);
+                    },
+                  ),
+          ),
+        ]),
+      );
+}
 
 void lokasiTersimpan(BuildContext context) {
   final nav = Navigator.of(context);
@@ -1071,6 +1145,17 @@ class _EditProfilSheetState extends State<_EditProfilSheet> {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Edit Profil', style: _judul),
         const SizedBox(height: 16),
+        Row(children: [
+          AvatarFoto(radius: 28),
+          const SizedBox(width: 14),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () => gantiFotoProfil(context),
+            icon: const Icon(Icons.photo_camera_outlined),
+            label: const Text('Ganti Foto'),
+          ),
+        ]),
+        const SizedBox(height: 16),        
         TextField(controller: _nama, decoration: InputDecoration(labelText: 'Nama lengkap', prefixIcon: const Icon(Icons.person_outline), errorText: _errNama)),
         const SizedBox(height: 12),
         TextField(controller: _lokasi, decoration: InputDecoration(labelText: 'Lokasi', prefixIcon: const Icon(Icons.place_outlined), errorText: _errLokasi)),

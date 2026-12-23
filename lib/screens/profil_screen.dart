@@ -169,10 +169,15 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final header = Panel(
       child: Column(children: [
         Row(children: [
-          Stack(children: [
-            AvatarFoto(radius: 38),
-            const Positioned(right: 0, bottom: 0, child: CircleAvatar(radius: 11, backgroundColor: kGreen, child: Icon(Icons.verified, size: 14, color: Colors.white))),
-          ]),
+          InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => gantiFotoProfil(context),
+            child: Stack(children: [
+              AvatarFoto(radius: 38),
+              const Positioned(right: 0, bottom: 0, child: CircleAvatar(radius: 11, backgroundColor: kGreen, child: Icon(Icons.verified, size: 14, color: Colors.white))),
+              const Positioned(left: 0, bottom: 0, child: CircleAvatar(radius: 11, backgroundColor: Colors.white, child: Icon(Icons.photo_camera, size: 14, color: kGreen))),
+            ]),
+          ),
           const SizedBox(width: 16),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -4,6 +4,7 @@ import 'data.dart';
 import 'screens/detail_screen.dart';
 import 'theme.dart';
 import 'aksi.dart';
+import 'dart:typed_data';
 import 'dart:math' as math;
 /// Indeks tab aktif (0 Beranda, 1 Peta, 2 Pesanan, 3 Profil).
 final navIndex = ValueNotifier<int>(0);
@@ -208,23 +209,17 @@ class FotoBox extends StatelessWidget {
 }
 
 /// Foto profil bulat dari assets/images/profil.png.
+/// Foto profil bulat. Memakai foto yang dipilih pengguna (kamera atau galeri); kalau belum ada, tampil ikon.
 class AvatarFoto extends StatelessWidget {
   final double radius;
   const AvatarFoto({super.key, this.radius = 16});
 
   @override
-  Widget build(BuildContext context) => ClipOval(
-        child: Image.asset(
-          'assets/images/profil.png',
-          width: radius * 2,
-          height: radius * 2,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => CircleAvatar(
-            radius: radius,
-            backgroundColor: kMint,
-            child: Icon(Icons.person, size: radius, color: kGreen),
-          ),
-        ),
+  Widget build(BuildContext context) => ValueListenableBuilder<Uint8List?>(
+        valueListenable: fotoProfil,
+        builder: (_, bytes, __) => bytes == null
+            ? CircleAvatar(radius: radius, backgroundColor: kMint, child: Icon(Icons.person, size: radius, color: kGreen))
+            : ClipOval(child: Image.memory(bytes, width: radius * 2, height: radius * 2, fit: BoxFit.cover)),
       );
 }
 
