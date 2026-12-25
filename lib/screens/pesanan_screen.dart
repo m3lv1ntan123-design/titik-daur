@@ -763,7 +763,7 @@ class _PesananScreenState extends State<PesananScreen> {
   Widget _barBawah() {
     final kg = _items.where((e) => e.unit == 'kg').fold(0, (s, e) => s + e.qty);
     final lt = _items.where((e) => e.unit == 'liter').fold(0, (s, e) => s + e.qty);
-    final label = ['Lanjut: Alamat & Waktu', 'Lanjut: Konfirmasi', 'Konfirmasi Pesanan'][_step];
+    final label = ['Lanjut: Alamat & Waktu', 'Lanjut', 'Konfirmasi'][_step];
     return Container(
       color: Colors.white,
       padding: EdgeInsets.fromLTRB(16, 10, 16, MediaQuery.of(context).size.width < kWide ? 36 : 10),
