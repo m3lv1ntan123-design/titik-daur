@@ -66,6 +66,21 @@ String kgRingkas(double v) => v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFi
 /// Rincian daur ulang per kategori, dalam satuan asli (kg, minyak dalam liter).
 final rincianDaur = ValueNotifier<Map<String, double>>({});
 
+/// Perkiraan kg CO₂ yang dicegah per 1 kg sampah didaur ulang. ANGKA CONTOH: ganti dengan sumber resmi.
+const faktorCo2 = {
+  'Plastik': 1.5,
+  'Kertas & Kardus': 0.9,
+  'Logam': 2.0,
+  'Kaca': 0.3,
+  'E-Waste': 2.0,
+  'Minyak Jelantah': 2.5,
+};
+
+double hitungCo2(Map<String, double> m) => m.entries.fold(
+      0.0,
+      (s, e) => s + keKg(e.value, e.key == 'Minyak Jelantah' ? 'liter' : 'kg') * (faktorCo2[e.key] ?? 0.4),
+    );
+
 /// Samakan nama jenis sampah dari setor dan pesanan ke satu kategori.
 String kategoriDaur(String nama) {
   final n = nama.toLowerCase();
