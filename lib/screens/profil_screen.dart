@@ -14,8 +14,6 @@ class ProfilScreen extends StatefulWidget {
 class _ProfilScreenState extends State<ProfilScreen> {
   bool _lihat = true;
 
-  void _info(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
-
   Widget _stat(IconData i, String v, String u, String t, Color c) => Expanded(
         child: Container(
           padding: const EdgeInsets.all(12),
@@ -149,6 +147,42 @@ class _ProfilScreenState extends State<ProfilScreen> {
         ]),
       );
 
+  Widget _rincian() {
+    const daftar = [
+      ('Plastik', Icons.local_drink_outlined, 'kg'),
+      ('Kertas & Kardus', Icons.inventory_2_outlined, 'kg'),
+      ('Logam', Icons.hardware, 'kg'),
+      ('Kaca', Icons.wine_bar_outlined, 'kg'),
+      ('E-Waste', Icons.devices_other, 'kg'),
+      ('Minyak Jelantah', Icons.oil_barrel_outlined, 'L'),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SectionHead('Rincian Daur Ulang'),
+      Panel(
+        child: ValueListenableBuilder<Map<String, double>>(
+          valueListenable: rincianDaur,
+          builder: (_, m, __) => Column(children: [
+            for (var i = 0; i < daftar.length; i++) ...[
+              if (i > 0) const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(children: [
+                  IconBox(daftar[i].$2, size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(daftar[i].$1, style: const TextStyle(fontWeight: FontWeight.bold))),
+                  Text(
+                    '${kgRingkas(m[daftar[i].$1] ?? 0)} ${daftar[i].$3}',
+                    style: TextStyle(fontWeight: FontWeight.w800, color: (m[daftar[i].$1] ?? 0) > 0 ? kGreen : kMuted),
+                  ),
+                ]),
+              ),
+            ],
+          ]),
+        ),
+      ),
+    ]);
+  }
+
   Widget _voucher() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const SectionHead('Tukar Poin Bumi'),
         _poinCard(),
@@ -242,20 +276,22 @@ class _ProfilScreenState extends State<ProfilScreen> {
       ]),
     );
 
-    final dampak = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        final dampak = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SectionHead('Dampak Nyata Anda', action: 'Akumulasi'),
       ListenableBuilder(
         listenable: Listenable.merge([kgTotal, kgBulanIni]),
         builder: (_, __) {
           final t = kgTotal.value;
           final co2 = t * 0.4084; // angka awal sama dengan desain (142.5 kg = 58.2 kg CO₂)
-          return Row(children: [
-            _stat(Icons.recycling, kgText(t), 'kg Terdaur', '+${kgRingkas(kgBulanIni.value)}kg bln ini', kMint),
-            const SizedBox(width: 10),
-            _stat(Icons.eco_outlined, co2.toStringAsFixed(1), 'kg CO₂ Dicegah', 'Setara ${(co2 * 0.4124).round()}L BBM', kMint),
-            const SizedBox(width: 10),
-            _stat(Icons.park_outlined, '${(t / 20).floor()}', 'Pohon Selamat', 'Kardus & Kertas', kPeach),
-          ]);
+          return IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _stat(Icons.recycling, kgText(t), 'kg Terdaur', '+${kgRingkas(kgBulanIni.value)}kg bln ini', kMint),
+              const SizedBox(width: 10),
+              _stat(Icons.eco_outlined, co2.toStringAsFixed(1), 'kg CO₂ Dicegah', 'Setara ${(co2 * 0.4124).round()}L BBM', kMint),
+              const SizedBox(width: 10),
+              _stat(Icons.park_outlined, '${(t / 20).floor()}', 'Pohon Selamat', 'Dari Kertas', kPeach),
+            ]),
+          );
         },
       ),
     ]);
@@ -326,30 +362,11 @@ class _ProfilScreenState extends State<ProfilScreen> {
       ),
     ]);
 
-    final komunitas = Panel(
-      color: kMint,
-      child: Row(children: [
-        const CircleAvatar(backgroundColor: kGreen, child: Icon(Icons.groups_outlined, color: Colors.white)),
-        const SizedBox(width: 12),
-        const Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Komunitas Daur Tebet Timur', style: TextStyle(fontWeight: FontWeight.bold)),
-            Text('420 warga telah menyetor minggu ini', style: TextStyle(fontSize: 12)),
-          ]),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-          onPressed: () => _info('Kamu bergabung dengan Komunitas Daur Tebet Timur'),
-          child: const Text('Gabung'),
-        ),
-      ]),
-    );
-
     return AdaptivePage(
       builder: (wide) => Cols(
         wide: wide,
-        left: Column(children: [header, gap, dampak, gap, dompetKartu, gap, riwayatBox]),
-        right: Column(children: [_voucher(), gap, akun, gap, komunitas]),
+        left: Column(children: [header, gap, dampak, gap, _rincian(), gap, dompetKartu, gap, riwayatBox]),
+        right: Column(children: [_voucher(), gap, akun]),
       ),
     );
   }

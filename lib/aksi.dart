@@ -63,6 +63,30 @@ const _levelNama = ['Pemula Hijau', 'Pejuang Daur', 'Pahlawan Hijau', 'Penyelama
 String kgText(double v) => v.toStringAsFixed(1); // 142.5
 String kgRingkas(double v) => v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(1); // 14 atau 14.5
 
+/// Rincian daur ulang per kategori, dalam satuan asli (kg, minyak dalam liter).
+final rincianDaur = ValueNotifier<Map<String, double>>({});
+
+/// Samakan nama jenis sampah dari setor dan pesanan ke satu kategori.
+String kategoriDaur(String nama) {
+  final n = nama.toLowerCase();
+  if (n.contains('minyak')) return 'Minyak Jelantah';
+  if (n.contains('plastik')) return 'Plastik';
+  if (n.contains('kardus') || n.contains('kertas')) return 'Kertas & Kardus';
+  if (n.contains('logam') || n.contains('besi') || n.contains('kaleng')) return 'Logam';
+  if (n.contains('kaca')) return 'Kaca';
+  if (n.contains('e-waste')) return 'E-Waste';
+  return nama;
+}
+
+void catatDaur(String nama, double jumlah) {
+  final k = kategoriDaur(nama);
+  rincianDaur.value = {...rincianDaur.value, k: (rincianDaur.value[k] ?? 0) + jumlah};
+}
+
+/// Minyak jelantah dihitung per liter. Untuk statistik kg, dikonversi (±0,92 kg per liter).
+const kgPerLiter = 1.0;
+double keKg(double jumlah, String unit) => unit == 'liter' ? jumlah * kgPerLiter : jumlah;
+
 /// Lokasi favorit (disimpan lewat ikon bookmark). Awalnya 3 lokasi, sesuai teks "3 Bank Sampah langganan" di desain.
 final favorit = ValueNotifier<Set<String>>({..._favoritAwal});
 
@@ -106,7 +130,7 @@ class Pesanan {
     this.status = 0,
   }) : dibuat = dibuat ?? DateTime.now();
 
-  int get kg => items.where((e) => e.unit == 'kg').fold(0, (s, e) => s + e.qty);
+  double get kg => items.fold(0.0, (s, e) => s + keKg(e.qty.toDouble(), e.unit));
   int get poin => total ~/ 838;
 }
 
@@ -125,10 +149,14 @@ void majuStatusPesanan(Pesanan p) {
     tambahNotif(Icons.local_shipping_outlined, 'Mitra dalam perjalanan', 'Pesanan ${p.kode} sedang dijemput');
   }
   if (p.status == 2) {
+    for (final e in p.items) {
+      catatDaur(e.nama, e.qty.toDouble());
+    }    
     saldo.value += p.total;
     poinBumi.value += p.poin;
     kgTotal.value += p.kg;
     kgBulanIni.value += p.kg;
+    kgTabungan.value += p.kg;
     riwayat.value = [('Penjemputan Truk Titik Daur', 'Setor ${p.kg} kg • ${p.kode}', p.total), ...riwayat.value];
     tambahNotif(Icons.monetization_on_outlined, 'Penjemputan selesai', '${rp(p.total)} masuk Dompet Hijau, +${p.poin} Poin Bumi (${p.kode})');
   }
@@ -205,6 +233,7 @@ final laporanSaya = ValueNotifier<List<Laporan>>([]);
 /// (saldo, poin, riwayat, pesanan, voucher, laporan, favorit, PIN, pengaturan, tab aktif).
 /// Dipanggil di awal setiap sesi login baru.
 void resetSemuaData() {
+  rincianDaur.value = {};
   saldo.value = _saldoAwal;
   poinBumi.value = _poinAwal;
   kgTabungan.value = _kgTabunganAwal;
@@ -766,7 +795,8 @@ class _SetorSheetState extends State<_SetorSheet> {
     final baru = <(String, String, int)>[];
     for (final e in _pilih.entries) {
       final t = e.key, jumlah = e.value!;
-      if (t.unit == 'kg') kg += jumlah;
+      kg += keKg(jumlah, t.unit);
+      catatDaur(t.nama, jumlah);
       baru.add((widget.l.nama, 'Setor ${kgRingkas(jumlah)} ${t.unit} ${t.nama}', _subtotal(t, jumlah)));
     }
     saldo.value += total;
@@ -1203,7 +1233,7 @@ class _DetailPesananSheet extends StatelessWidget {
     majuStatusPesanan(p);
     m.showSnackBar(SnackBar(
       content: Text(p.status == 2
-          ? 'Penjemputan selesai! ${rp(p.total)} masuk ke Dompet Hijau, +${p.kg} kg terdaur'
+          ? 'Penjemputan selesai! ${rp(p.total)} masuk ke Dompet Hijau, +${kgRingkas(p.kg)} kg terdaur'
           : 'Mitra berangkat menuju lokasimu'),
     ));
   }
