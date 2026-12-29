@@ -93,11 +93,25 @@ String kategoriDaur(String nama) {
   return nama;
 }
 
-void catatDaur(String nama, double jumlah) {
-  final k = kategoriDaur(nama);
-  rincianDaur.value = {...rincianDaur.value, k: (rincianDaur.value[k] ?? 0) + jumlah};
+/// Satu catatan daur ulang, untuk lembar detail per kategori.
+class CatatanDaur {
+  final String kategori, sumber;
+  final double jumlah;
+  final DateTime waktu;
+  const CatatanDaur(this.kategori, this.jumlah, this.sumber, this.waktu);
 }
 
+final logDaur = ValueNotifier<List<CatatanDaur>>([]);
+
+String satuanDaur(String kategori) => kategori == 'Minyak Jelantah' ? 'L' : 'kg';
+
+void catatDaur(String nama, double jumlah, [String sumber = '']) {
+  final k = kategoriDaur(nama);
+  rincianDaur.value = {...rincianDaur.value, k: (rincianDaur.value[k] ?? 0) + jumlah};
+  logDaur.value = [CatatanDaur(k, jumlah, sumber, DateTime.now()), ...logDaur.value];
+}
+
+void detailDaur(BuildContext context, String kategori) => _sheet(context, (_) => _DetailDaurSheet(kategori));
 /// Minyak jelantah dihitung per liter. Untuk statistik kg, dikonversi (±0,92 kg per liter).
 const kgPerLiter = 1.0;
 double keKg(double jumlah, String unit) => unit == 'liter' ? jumlah * kgPerLiter : jumlah;
@@ -165,7 +179,7 @@ void majuStatusPesanan(Pesanan p) {
   }
   if (p.status == 2) {
     for (final e in p.items) {
-      catatDaur(e.nama, e.qty.toDouble());
+      catatDaur(e.nama, e.qty.toDouble(), 'Penjemputan ${p.kode}');
     }    
     saldo.value += p.total;
     poinBumi.value += p.poin;
@@ -264,6 +278,7 @@ void resetSemuaData() {
   pesananList.value = [];
   voucherSaya.value = [];
   laporanSaya.value = [];
+  logDaur.value = [];
   _pin = null;
   _notifWa = true;
   _notifEmail = true;
@@ -811,7 +826,7 @@ class _SetorSheetState extends State<_SetorSheet> {
     for (final e in _pilih.entries) {
       final t = e.key, jumlah = e.value!;
       kg += keKg(jumlah, t.unit);
-      catatDaur(t.nama, jumlah);
+      catatDaur(t.nama, jumlah, widget.l.nama);
       baru.add((widget.l.nama, 'Setor ${kgRingkas(jumlah)} ${t.unit} ${t.nama}', _subtotal(t, jumlah)));
     }
     saldo.value += total;
@@ -964,6 +979,66 @@ class _TarikSheetState extends State<_TarikSheet> {
       ]),
     );
   }
+}
+
+class _DetailDaurSheet extends StatelessWidget {
+  final String kategori;
+  const _DetailDaurSheet(this.kategori);
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<List<CatatanDaur>>(
+        valueListenable: logDaur,
+        builder: (ctx, semua, __) {
+          final list = semua.where((e) => e.kategori == kategori).toList();
+          final sat = satuanDaur(kategori);
+          final total = list.fold(0.0, (s, e) => s + e.jumlah);
+          String jam(DateTime d) =>
+              '${d.day}/${d.month} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+          return ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .7),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 12), child: Text('Rincian $kategori', style: _judul)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Panel(
+                  color: kMint,
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('Total didaur ulang', style: TextStyle(fontSize: 12)),
+                        Text('${kgRingkas(total)} $sat', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: kGreen)),
+                      ]),
+                    ),
+                    Pill('${list.length} setoran', bg: Colors.white, fg: kInk),
+                  ]),
+                ),
+              ),
+              if (list.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(28),
+                  child: Center(child: Text('Belum ada setoran untuk kategori ini.', style: TextStyle(color: kMuted))),
+                ),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                  itemCount: list.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (_, i) {
+                    final e = list[i];
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('${kgRingkas(e.jumlah)} $sat', style: _bold),
+                      subtitle: Text(e.sumber.isEmpty ? '-' : e.sumber),
+                      trailing: Text(jam(e.waktu), style: const TextStyle(color: kMuted, fontSize: 12)),
+                    );
+                  },
+                ),
+              ),
+            ]),
+          );
+        },
+      );
 }
 
 class _DonasiSheet extends StatefulWidget {

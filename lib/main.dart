@@ -63,7 +63,12 @@ class Shell extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
       valueListenable: navIndex,
-      builder: (context, i, _) => LayoutBuilder(builder: (context, c) {
+      builder: (context, i, _) => PopScope(
+        canPop: i == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) navIndex.value = 0;
+        },
+        child: LayoutBuilder(builder: (context, c) {
         final wide = c.maxWidth >= kWide;
         return Scaffold(
           appBar: _bar(context, i),
@@ -108,7 +113,7 @@ class Shell extends StatelessWidget {
                 ),
         );
       }),
-    );
+    ),);
   }
 
   Widget _item(int k, int sel) => InkWell(

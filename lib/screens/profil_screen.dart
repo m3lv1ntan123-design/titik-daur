@@ -173,28 +173,58 @@ class _ProfilScreenState extends State<ProfilScreen> {
       Panel(
         child: ValueListenableBuilder<Map<String, double>>(
           valueListenable: rincianDaur,
-          builder: (_, m, __) => Column(children: [
-            for (var i = 0; i < daftar.length; i++) ...[
-              if (i > 0) const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(children: [
-                  IconBox(daftar[i].$2, size: 40),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(daftar[i].$1, style: const TextStyle(fontWeight: FontWeight.bold))),
-                  Text(
-                    '${kgRingkas(m[daftar[i].$1] ?? 0)} ${daftar[i].$3}',
-                    style: TextStyle(fontWeight: FontWeight.w800, color: (m[daftar[i].$1] ?? 0) > 0 ? kGreen : kMuted),
+          builder: (_, m, __) {
+            // untuk panjang bar, minyak dikonversi ke kg supaya sebanding
+            double kgEk(String k) => keKg(m[k] ?? 0, k == 'Minyak Jelantah' ? 'liter' : 'kg');
+            var maks = 0.0;
+            for (final d in daftar) {
+              if (kgEk(d.$1) > maks) maks = kgEk(d.$1);
+            }
+            return Column(children: [
+              if (maks == 0)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text('Belum ada setoran. Setor sampah untuk melihat rinciannya.', style: TextStyle(color: kMuted, fontSize: 12)),
+                ),
+              for (var i = 0; i < daftar.length; i++) ...[
+                if (i > 0) const Divider(height: 1),
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => detailDaur(context, daftar[i].$1),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Column(children: [
+                      Row(children: [
+                        IconBox(daftar[i].$2, size: 40),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(daftar[i].$1, style: const TextStyle(fontWeight: FontWeight.bold))),
+                        Text(
+                          '${kgRingkas(m[daftar[i].$1] ?? 0)} ${daftar[i].$3}',
+                          style: TextStyle(fontWeight: FontWeight.w800, color: (m[daftar[i].$1] ?? 0) > 0 ? kGreen : kMuted),
+                        ),
+                        const Icon(Icons.chevron_right, color: kMuted),
+                      ]),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(
+                          value: maks == 0 ? 0 : kgEk(daftar[i].$1) / maks,
+                          minHeight: 6,
+                          color: kGreen,
+                          backgroundColor: kField,
+                        ),
+                      ),
+                    ]),
                   ),
-                ]),
-              ),
-            ],
-          ]),
+                ),
+              ],
+            ]);
+          },
         ),
       ),
     ]);
   }
-
+  
   Widget _voucher() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const SectionHead('Tukar Poin Bumi'),
         _poinCard(),
