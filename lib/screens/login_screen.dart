@@ -61,12 +61,15 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Widget _label(String t, {String? trailing}) => Padding(
+  Widget _label(String t, {bool wajib = false}) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text(t, style: const TextStyle(fontWeight: FontWeight.w600)),
-          if (trailing != null) Text(trailing, style: const TextStyle(color: kGreen, fontWeight: FontWeight.bold, fontSize: 13)),
-        ]),
+        child: Text.rich(TextSpan(
+          text: t,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+          children: [
+            if (wajib) const TextSpan(text: ' *', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+          ],
+        )),
       );
 
   Widget _tab(String t, bool on, VoidCallback f) => Expanded(
@@ -114,7 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             gap,
             if (_daftar) ...[
-              _label('Nama Lengkap'),
+              _label('Nama Lengkap', wajib: true),
               TextFormField(
                 controller: _nama,
                 autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -123,7 +126,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               gap,
             ],
-            _label('Nomor WhatsApp atau Email', trailing: 'Wajib'),
+            _label('Nomor WhatsApp atau Email', wajib: true),
             TextFormField(
               controller: _kontak,
               autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -132,11 +135,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 prefixIcon: Icon(Icons.badge_outlined),
                 hintText: '08123456789 atau nama@gmail.com',
                 helperText: 'Nomor diawali 08 (10 sampai 13 digit), atau email @gmail.com',
+                helperMaxLines: 2,
               ),
               validator: _cekKontak,
             ),
             gap,
-            _label('Kata Sandi', trailing: 'Lupa Kata Sandi?'),
+            _label('Kata Sandi', wajib: true),
             TextFormField(
               autovalidateMode: AutovalidateMode.onUserInteraction,
               obscureText: _hide,
@@ -150,6 +154,17 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               validator: (v) => (v == null || v.length < 6) ? 'Kata sandi minimal 6 karakter' : null,
             ),
+            if (!_daftar)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(0, 36)),
+                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Fitur atur ulang kata sandi belum tersedia di versi ini')),
+                  ),
+                  child: const Text('Lupa Kata Sandi?', style: TextStyle(color: kGreen, fontWeight: FontWeight.bold)),
+                ),
+              ),
             gap,
             FilledButton(
               onPressed: _go,
@@ -162,7 +177,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ]),
         ),
       );
-
+      
   Widget _kategori() => const Panel(
         color: kField,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
