@@ -919,61 +919,217 @@ class _TarikSheet extends StatefulWidget {
 }
 
 class _TarikSheetState extends State<_TarikSheet> {
-  final _c = TextEditingController(text: '50000');
-  late String _tujuan = widget.tujuan;
-  String? _error;
+  static const _ewallet = ['GoPay', 'OVO', 'DANA', 'ShopeePay'];
+  static const _bankList = ['BCA', 'BRI', 'Mandiri', 'BNI', 'BSI', 'CIMB Niaga', 'Permata'];
+  static const _biayaBank = 2500; // simulasi biaya admin transfer bank, ubah ke 0 kalau tidak diinginkan
+
+  final _nominal = TextEditingController(text: '50000');
+  final _nomor = TextEditingController();
+  final _penerima = TextEditingController();
+  late String _jenis = widget.tujuan == 'Transfer Bank' ? 'Transfer Bank' : 'E-Wallet';
+  late String _tujuan = widget.tujuan == 'Transfer Bank'
+      ? _bankList.first
+      : (_ewallet.contains(widget.tujuan) ? widget.tujuan : _ewallet.first);
+  bool _orangLain = false;
+  String? _errNominal, _errNomor, _errPenerima;
+
+  bool get _bank => _jenis == 'Transfer Bank';
+  int get _biaya => _bank ? _biayaBank : 0;
+  int get _n => int.tryParse(_nominal.text.trim()) ?? 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _isiNomorAwal();
+  }
 
   @override
   void dispose() {
-    _c.dispose();
+    _nominal.dispose();
+    _nomor.dispose();
+    _penerima.dispose();
     super.dispose();
   }
 
+  /// Nomor e-wallet diisi otomatis dari nomor akun kalau untuk diri sendiri.
+  void _isiNomorAwal() {
+    final k = kontakPengguna.value.replaceAll(RegExp(r'[\s\-]'), '');
+    _nomor.text = (!_bank && !_orangLain && RegExp(r'^08\d{8,11}$').hasMatch(k)) ? k : '';
+  }
+
+  void _gantiJenis(String j) => setState(() {
+        _jenis = j;
+        _tujuan = _bank ? _bankList.first : _ewallet.first;
+        _errNomor = null;
+        _isiNomorAwal();
+      });
+
+  void _setOrangLain(bool v) => setState(() {
+        _orangLain = v;
+        _errNomor = _errPenerima = null;
+        _isiNomorAwal();
+      });
+
   Future<void> _tarik() async {
-    final n = int.tryParse(_c.text.replaceAll('.', '').trim());
-    if (n == null || n < 10000) {
-      setState(() => _error = 'Minimal penarikan Rp 10.000');
-      return;
+    final n = _n;
+    final nomor = _nomor.text.trim();
+    final nama = _penerima.text.trim();
+    final biaya = _biaya;
+
+    String? eNominal, eNomor, ePenerima;
+    if (n < 10000) {
+      eNominal = 'Minimal penarikan Rp 10.000';
+    } else if (n + biaya > widget.sumber.value) {
+      eNominal = 'Saldo tidak cukup${biaya > 0 ? ' (termasuk biaya admin ${rp(biaya)})' : ''}';
     }
-    if (n > widget.sumber.value) {
-      setState(() => _error = 'Saldo tidak cukup');
-      return;
+    if (_bank) {
+      if (!RegExp(r'^\d{8,16}$').hasMatch(nomor)) eNomor = 'Nomor rekening harus 8 sampai 16 digit angka';
+    } else {
+      if (!RegExp(r'^08\d{8,11}$').hasMatch(nomor)) eNomor = 'Nomor HP diawali 08 (10 sampai 13 digit)';
     }
+    if (_orangLain && nama.length < 3) ePenerima = 'Nama penerima minimal 3 karakter';
+
+    setState(() {
+      _errNominal = eNominal;
+      _errNomor = eNomor;
+      _errPenerima = ePenerima;
+    });
+    if (eNominal != null || eNomor != null || ePenerima != null) return;
+
+    final total = n + biaya;
+    final penerima = _orangLain ? nama : namaPengguna.value;
+
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.help_outline, color: kGreen, size: 36),
+        title: const Text('Apakah Anda yakin?'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(
+            _orangLain
+                ? 'Saldo akan ditransfer ke orang lain. Pastikan data penerima sudah benar, karena transfer tidak bisa dibatalkan.'
+                : 'Pastikan data tujuan sudah benar, karena transfer tidak bisa dibatalkan.',
+            style: const TextStyle(color: kMuted),
+          ),
+          const SizedBox(height: 12),
+          _barisPoin('Tujuan', _tujuan),
+          _barisPoin(_bank ? 'No. rekening' : 'No. HP', nomor),
+          _barisPoin('Penerima', penerima),
+          _barisPoin('Jumlah', rp(n)),
+          _barisPoin('Biaya admin', biaya == 0 ? 'Gratis' : rp(biaya)),
+          const Divider(),
+          _barisPoin('Total dipotong', rp(total), tebal: true),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Periksa Lagi')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(140, 44)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Ya, Transfer'),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true || !mounted) return;
+
     if (!await mintaPin(context, judul: 'Masukkan PIN untuk tarik saldo')) return;
     if (!mounted) return;
-    widget.sumber.value -= n;
-    riwayat.value = [('Tarik Saldo ke $_tujuan', 'Diproses', -n), ...riwayat.value];
-    tambahNotif(Icons.payments_outlined, 'Penarikan diproses', 'Tarik saldo ${rp(n)} ke $_tujuan sedang diproses');
+    final mask = '••••${nomor.substring(nomor.length - 4)}';
+    widget.sumber.value -= total;
+    riwayat.value = [('Tarik Saldo ke $_tujuan', 'Diproses • $penerima ($mask)', -total), ...riwayat.value];
+    tambahNotif(Icons.payments_outlined, 'Penarikan diproses', 'Tarik saldo ${rp(n)} ke $_tujuan a.n. $penerima sedang diproses');
     final m = ScaffoldMessenger.of(context);
     Navigator.pop(context);
-    m.showSnackBar(SnackBar(content: Text('Penarikan ${rp(n)} ke $_tujuan diproses')));
+    m.showSnackBar(SnackBar(content: Text('Penarikan ${rp(n)} ke $_tujuan a.n. $penerima diproses')));
   }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final sisa = widget.sumber.value - _n - _biaya;
+    final nomor = _nomor.text.trim();
+    var penerima = _orangLain ? (_penerima.text.trim().isEmpty ? '-' : _penerima.text.trim()) : namaPengguna.value;
+    if (penerima.length > 22) penerima = '${penerima.substring(0, 22)}…';
+
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Tarik Saldo', style: _judul),
         Text('Saldo tersedia ${rp(widget.sumber.value)}', style: const TextStyle(color: kMuted)),
         const SizedBox(height: 16),
-        const Text('Tujuan', style: _bold),
+        const Text('Untuk siapa?', style: _bold),
         const SizedBox(height: 8),
         Wrap(spacing: 8, children: [
-          for (final t in ['GoPay', 'OVO', 'Transfer Bank'])
-            ChoiceChip(label: Text(t), selected: _tujuan == t, selectedColor: kMint, onSelected: (_) => setState(() => _tujuan = t)),
+          ChoiceChip(label: const Text('Rekening Sendiri'), selected: !_orangLain, selectedColor: kMint, onSelected: (_) => _setOrangLain(false)),
+          ChoiceChip(label: const Text('Rekening Orang Lain'), selected: _orangLain, selectedColor: kMint, onSelected: (_) => _setOrangLain(true)),
         ]),
         const SizedBox(height: 16),
+        const Text('Tujuan penarikan', style: _bold),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          for (final j in ['E-Wallet', 'Transfer Bank'])
+            ChoiceChip(label: Text(j), selected: _jenis == j, selectedColor: kMint, onSelected: (_) => _gantiJenis(j)),
+        ]),
+        const SizedBox(height: 12),
+        Text(_bank ? 'Pilih bank' : 'Pilih e-wallet', style: _bold),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final t in (_bank ? _bankList : _ewallet))
+            ChoiceChip(label: Text(t), selected: _tujuan == t, selectedColor: kMint, onSelected: (_) => setState(() => _tujuan = t)),
+        ]),
+        if (_orangLain) ...[
+          const SizedBox(height: 16),
+          TextField(
+            controller: _penerima,
+            textCapitalization: TextCapitalization.words,
+            onChanged: (_) => setState(() => _errPenerima = null),
+            decoration: InputDecoration(
+              labelText: _bank ? 'Nama pemilik rekening' : 'Nama penerima',
+              prefixIcon: const Icon(Icons.person_outline),
+              errorText: _errPenerima,
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
         TextField(
-          controller: _c,
+          controller: _nomor,
           keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: 'Nominal', prefixText: 'Rp ', errorText: _error),
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(16)],
+          onChanged: (_) => setState(() => _errNomor = null),
+          decoration: InputDecoration(
+            labelText: _bank ? 'Nomor rekening $_tujuan' : 'Nomor HP $_tujuan',
+            prefixIcon: Icon(_bank ? Icons.account_balance_outlined : Icons.phone_android),
+            helperText: _bank ? '8 sampai 16 digit angka' : 'Diawali 08 (10 sampai 13 digit)',
+            errorText: _errNomor,
+          ),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _nominal,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(9)],
+          onChanged: (_) => setState(() => _errNominal = null),
+          decoration: InputDecoration(labelText: 'Nominal', prefixText: 'Rp ', errorText: _errNominal),
         ),
         const SizedBox(height: 8),
         Wrap(spacing: 8, children: [
           for (final n in [20000, 50000, 100000])
-            ActionChip(label: Text(rp(n)), onPressed: () => setState(() { _c.text = '$n'; _error = null; })),
+            ActionChip(label: Text(rp(n)), onPressed: () => setState(() { _nominal.text = '$n'; _errNominal = null; })),
         ]),
+        const SizedBox(height: 16),
+        Panel(
+          color: kField,
+          child: Column(children: [
+            const Align(alignment: Alignment.centerLeft, child: Text('Rincian penarikan', style: _bold)),
+            const SizedBox(height: 6),
+            _barisPoin('Tujuan', '$_tujuan${nomor.length >= 4 ? ' ••••${nomor.substring(nomor.length - 4)}' : ''}'),
+            _barisPoin('Penerima', penerima),
+            _barisPoin('Jumlah penarikan', rp(_n)),
+            _barisPoin('Biaya admin', _biaya == 0 ? 'Gratis' : rp(_biaya)),
+            const Divider(),
+            _barisPoin('Total dipotong dari saldo', rp(_n + _biaya), tebal: true),
+            _barisPoin('Sisa saldo', sisa >= 0 ? rp(sisa) : 'Tidak cukup'),
+          ]),
+        ),
         const SizedBox(height: 16),
         FilledButton(onPressed: _tarik, child: const Text('Tarik Saldo')),
       ]),
