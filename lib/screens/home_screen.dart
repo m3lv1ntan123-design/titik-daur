@@ -245,8 +245,8 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 10),
               const Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('14 Titik Pengumpulan Terdeteksi', style: TextStyle(fontWeight: FontWeight.bold)),
-                  Text('Di sekitar area radius 5 km', style: TextStyle(color: kMuted, fontSize: 12)),
+                  Text('4 Titik Pengumpulan Terdeteksi', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const Text('Di sekitar area radius 5 km', style: TextStyle(color: kMuted, fontSize: 12)),
                 ]),
               ),
               FilledButton(
