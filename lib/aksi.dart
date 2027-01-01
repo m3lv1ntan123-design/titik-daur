@@ -806,56 +806,112 @@ class _SetorSheet extends StatefulWidget {
 class _SetorSheetState extends State<_SetorSheet> {
   late final List<Tarif> _opsi = _hitungOpsi();
   // jenis terpilih -> jumlah (null = isian belum valid)
-  late final Map<Tarif, double?> _pilih = {_opsi.first: 5};
+  late final Map<Tarif, double?> _pilih = {_opsi.first: 1};
 
   List<Tarif> _hitungOpsi() {
     final d = kategoriDiterima(widget.l);
     return d.isEmpty ? [kTarif.first] : d;
   }
 
-  int _subtotal(Tarif t, double? kg) => kg == null ? 0 : (t.harga * kg).round();
+  int _subtotal(Tarif t, double? j) => j == null ? 0 : (t.harga * j).round();
   int get _total => _pilih.entries.fold(0, (s, e) => s + _subtotal(e.key, e.value));
+  double get _beratKg => _pilih.entries.fold(0.0, (s, e) => s + keKg(e.value ?? 0, e.key.unit));
   bool get _valid => _pilih.isNotEmpty && _pilih.values.every((v) => v != null);
 
   void _konfirmasi() {
     if (!_valid) return;
     final total = _total;
+    final poin = total ~/ 838;
     final levelLama = infoLevel(kgTotal.value).no;
-    var kg = 0.0; // liter (minyak jelantah) tidak dihitung sebagai kg
+    final kode = 'ST-${DateTime.now().millisecondsSinceEpoch % 90000 + 10000}';
+    var kg = 0.0; // total berat (minyak jelantah dikonversi dari liter)
     final baru = <(String, String, int)>[];
+    final rincian = <(String, String, int)>[];
     for (final e in _pilih.entries) {
       final t = e.key, jumlah = e.value!;
+      final sub = _subtotal(t, jumlah);
       kg += keKg(jumlah, t.unit);
       catatDaur(t.nama, jumlah, widget.l.nama);
-      baru.add((widget.l.nama, 'Setor ${kgRingkas(jumlah)} ${t.unit} ${t.nama}', _subtotal(t, jumlah)));
+      baru.add((widget.l.nama, 'Setor ${kgRingkas(jumlah)} ${t.unit} ${t.nama}', sub));
+      rincian.add((t.nama, '${kgRingkas(jumlah)} ${t.unit}', sub));
     }
     saldo.value += total;
-    poinBumi.value += total ~/ 838;
+    poinBumi.value += poin;
     kgTabungan.value += kg;
     kgTotal.value += kg;
     kgBulanIni.value += kg;
     riwayat.value = [...baru.reversed, ...riwayat.value];
     tambahNotif(Icons.check_circle_outline, 'Setoran berhasil', 'Setor di ${widget.l.nama}, saldo bertambah ${rp(total)}');
     final lv = infoLevel(kgTotal.value);
-    if (lv.no > levelLama) {
-      tambahNotif(Icons.workspace_premium_outlined, 'Naik level!', 'Kamu naik ke Level ${lv.no} (${lv.nama})');
-    }
-    final m = ScaffoldMessenger.of(context);
-    Navigator.pop(context);
-    m.showSnackBar(SnackBar(
-      content: Text(lv.no > levelLama
-          ? 'Selamat! Naik ke Level ${lv.no} (${lv.nama}). Saldo bertambah ${rp(total)}'
-          : 'Setoran dicatat! Saldo bertambah ${rp(total)}${kg > 0 ? ', +${kgRingkas(kg)} kg terdaur' : ''}'),
-    ));
+    final naik = lv.no > levelLama;
+    if (naik) tambahNotif(Icons.workspace_premium_outlined, 'Naik level!', 'Kamu naik ke Level ${lv.no} (${lv.nama})');
+
+    final nav = Navigator.of(context);
+    final namaLokasi = widget.l.nama;
+    final saldoBaru = saldo.value;
+    nav.pop(); // tutup sheet, lalu tampilkan bukti setoran
+    showDialog<void>(
+      context: nav.context,
+      builder: (ctx) => AlertDialog(
+        icon: const CircleAvatar(radius: 28, backgroundColor: kMint, child: Icon(Icons.check_circle, size: 36, color: kGreen)),
+        title: const Text('Setoran Berhasil', textAlign: TextAlign.center),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Center(child: Pill('Kode $kode', bg: kField, fg: kInk, icon: Icons.confirmation_number_outlined)),
+            const SizedBox(height: 4),
+            Center(child: Text(namaLokasi, textAlign: TextAlign.center, style: const TextStyle(color: kMuted, fontSize: 12))),
+            const SizedBox(height: 12),
+            for (final r in rincian) _barisPoin('${r.$1} (${r.$2})', rp(r.$3)),
+            const Divider(),
+            _barisPoin('Total diterima', rp(total), tebal: true),
+            _barisPoin('Poin Bumi', '+$poin'),
+            _barisPoin('Terdaur', '+${kgRingkas(kg)} kg'),
+            _barisPoin('Saldo sekarang', rp(saldoBaru)),
+            if (naik) ...[
+              const SizedBox(height: 8),
+              Panel(color: kMint, child: Text('Selamat! Naik ke Level ${lv.no} (${lv.nama})', style: _bold)),
+            ],
+          ]),
+        ),
+        actions: [
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Selesai'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final l = widget.l;
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Setor Sampah', style: _judul),
-        Text(widget.l.nama, style: const TextStyle(color: kMuted)),
+        const SizedBox(height: 12),
+        Row(children: [
+          FotoBox(l.foto, size: 56),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(l.nama, style: _bold),
+              Text(l.alamat, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kMuted, fontSize: 12)),
+              Text('Buka ${l.jam} • ${l.km} km', style: const TextStyle(fontSize: 12)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        const Panel(
+          color: kField,
+          child: Row(children: [
+            Icon(Icons.scale_outlined, color: kGreen),
+            SizedBox(width: 12),
+            Expanded(child: Text('Petugas akan menimbang sampahmu. Isi berat sesuai hasil timbangan.', style: TextStyle(fontSize: 13))),
+          ]),
+        ),
         const SizedBox(height: 16),
         const Text('Jenis sampah (boleh pilih lebih dari satu)', style: _bold),
         const SizedBox(height: 8),
@@ -878,7 +934,7 @@ class _SetorSheetState extends State<_SetorSheet> {
         if (_pilih.isEmpty)
           const Text('Pilih minimal satu jenis sampah', style: TextStyle(color: kMuted))
         else ...[
-          const Text('Perkiraan jumlah (ketik angka atau pakai tombol + / -)', style: _bold),
+          const Text('Berat hasil timbangan (ketik angka atau pakai tombol + / -)', style: _bold),
           for (final e in _pilih.entries) ...[
             const SizedBox(height: 10),
             Row(children: [
@@ -893,18 +949,35 @@ class _SetorSheetState extends State<_SetorSheet> {
                 onChanged: (v) => setState(() => _pilih[e.key] = v),
               ),
             ]),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text('Subtotal ${rp(_subtotal(e.key, e.value))}', style: const TextStyle(color: kMuted, fontSize: 12)),
+            ),
           ],
         ],
         const SizedBox(height: 12),
         Panel(
           color: kMint,
-          child: Row(children: [
-            const Expanded(child: Text('Estimasi diterima')),
-            Text(rp(_total), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: kGreen)),
+          child: Column(children: [
+            _barisPoin('Total berat', '±${kgRingkas(_beratKg)} kg'),
+            _barisPoin('Poin Bumi', '+${_total ~/ 838}'),
+            _barisPoin('Saldo setelah setor', rp(saldo.value + _total)),
+            const Divider(),
+            _barisPoin('Estimasi diterima', rp(_total), tebal: true),
           ]),
         ),
         const SizedBox(height: 16),
         FilledButton(onPressed: _valid ? _konfirmasi : null, child: const Text('Konfirmasi Setor')),
+        const SizedBox(height: 4),
+        Center(
+          child: TextButton(
+            onPressed: () {
+              Navigator.of(context).popUntil((r) => r.isFirst); // tutup sheet dan halaman detail
+              navIndex.value = 2; // tab Pesanan
+            },
+            child: const Text('Sampah terlalu banyak? Pesan penjemputan', style: TextStyle(color: kGreen, fontWeight: FontWeight.bold)),
+          ),
+        ),
       ]),
     );
   }
