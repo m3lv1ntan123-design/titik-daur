@@ -90,6 +90,9 @@ class _LaporScreenState extends State<LaporScreen> {
 
   void _ubahDiPeta() {
     var pos = _pos;
+    var fokusId = 0;
+    (Alignment, int)? fokus = (_pos, 0);
+    Alignment batas(Alignment a) => Alignment(a.x.clamp(-.85, .85).toDouble(), a.y.clamp(-.85, .85).toDouble());
     showDialog<void>(
       context: context,
       builder: (_) => StatefulBuilder(
@@ -102,19 +105,16 @@ class _LaporScreenState extends State<LaporScreen> {
               padding: const EdgeInsets.all(16),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('Pilih Titik Lokasi', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                const Text('Ketuk peta untuk menaruh pin tepat di lokasi bank sampah.', style: TextStyle(color: kMuted)),
+                const Text('Geser dan zoom peta, lalu ketuk untuk menaruh pin tepat di lokasi bank sampah.', style: TextStyle(color: kMuted)),
                 const SizedBox(height: 12),
                 SizedBox(
                   height: 300,
-                  child: LayoutBuilder(
-                    builder: (c, box) => GestureDetector(
-                      onTapDown: (d) => setS(() {
-                        final x = ((d.localPosition.dx / box.maxWidth) * 2 - 1).clamp(-.85, .85).toDouble();
-                        final y = ((d.localPosition.dy / box.maxHeight) * 2 - 1).clamp(-.85, .85).toDouble();
-                        pos = Alignment(x, y);
-                      }),
-                      child: FakeMap(lokasiAnda: false, pins: [MapPin(pos, aktif: true)]),
-                    ),
+                  child: FakeMap(
+                    interaktif: true,
+                    lokasiAnda: false,
+                    fokus: fokus,
+                    pins: [MapPin(pos, aktif: true)],
+                    onPilih: (a) => setS(() => pos = batas(a)),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -123,7 +123,10 @@ class _LaporScreenState extends State<LaporScreen> {
                   const SizedBox(width: 6),
                   Expanded(child: Text(_koordinat(pos), style: const TextStyle(fontWeight: FontWeight.bold))),
                   TextButton.icon(
-                    onPressed: () => setS(() => pos = _posAnda),
+                    onPressed: () => setS(() {
+                      pos = _posAnda;
+                      fokus = (_posAnda, ++fokusId);
+                    }),
                     icon: const Icon(Icons.my_location, size: 18),
                     label: const Text('Pakai lokasi saya'),
                   ),
@@ -149,7 +152,7 @@ class _LaporScreenState extends State<LaporScreen> {
       ),
     );
   }
-
+  
   void _kirim() {
     final okForm = _key.currentState!.validate();
     setState(() {

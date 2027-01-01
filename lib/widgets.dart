@@ -289,7 +289,8 @@ class FakeMap extends StatefulWidget {
   final bool lokasiAnda;
   final double radius;
   final (Alignment, int)? fokus;
-  const FakeMap({super.key, this.height, this.label, this.pins, this.interaktif = false, this.lokasiAnda = true, this.radius = 16, this.fokus});
+  final ValueChanged<Alignment>? onPilih; // dipanggil saat peta diketuk (dipakai di layar Lapor)
+  const FakeMap({super.key, this.height, this.label, this.pins, this.interaktif = false, this.lokasiAnda = true, this.radius = 16, this.fokus, this.onPilih});
 
   @override
   State<FakeMap> createState() => _FakeMapState();
@@ -374,15 +375,26 @@ class _FakeMapState extends State<FakeMap> with TickerProviderStateMixin {
     final pins = [...(widget.pins ?? const [MapPin(Alignment(-.5, -.4)), MapPin(Alignment(.5, -.2)), MapPin(Alignment(-.1, .35))])];
     pins.sort((a, b) => (a.aktif ? 1 : 0) - (b.aktif ? 1 : 0)); // pin aktif digambar paling atas
 
-    Widget isi() => Stack(fit: StackFit.expand, children: [
-          const RepaintBoundary(child: CustomPaint(painter: _MapPainter())),
-          if (widget.lokasiAnda) Align(alignment: const Alignment(.05, .12), child: _titikAnda()),
-          for (final p in pins)
-            Align(
-              alignment: p.pos,
-              child: Transform.translate(offset: Offset(0, -(p.aktif ? 28.0 : 22.0)), child: _PinWidget(p)), // ujung pin tepat di titik lokasi
-            ),
-        ]);
+    Widget isi() {
+      final peta = Stack(fit: StackFit.expand, children: [
+        const RepaintBoundary(child: CustomPaint(painter: _MapPainter())),
+        if (widget.lokasiAnda) Align(alignment: const Alignment(.05, .12), child: _titikAnda()),
+        for (final p in pins)
+          Align(
+            alignment: p.pos,
+            child: Transform.translate(offset: Offset(0, -(p.aktif ? 28.0 : 22.0)), child: _PinWidget(p)),
+          ),
+      ]);
+      final pilih = widget.onPilih;
+      if (pilih == null) return peta;
+      return LayoutBuilder(
+        builder: (context, box) => GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTapUp: (d) => pilih(Alignment(d.localPosition.dx / box.maxWidth * 2 - 1, d.localPosition.dy / box.maxHeight * 2 - 1)),
+          child: peta,
+        ),
+      );
+    }
 
     Widget peta;
     if (widget.interaktif) {
@@ -391,7 +403,7 @@ class _FakeMapState extends State<FakeMap> with TickerProviderStateMixin {
         if (!_awal) {
           _awal = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _tc.value = _pusatkan(const Alignment(.05, .12), 1.0); // mulai dari sekitar "Lokasi Anda"
+            if (mounted) _tc.value = _pusatkan(widget.fokus?.$1 ?? const Alignment(.05, .12), 1.0);
           });
         }
         return InteractiveViewer(
